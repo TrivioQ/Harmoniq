@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { Command } from 'commander';
-import { authedClient, requireWorkspace, resolveContext } from '../lib/context';
+import { authedClient, requireWorkspace, resolveContext, moduleRef } from '../lib/context';
 import { CliError, EXIT } from '../lib/errors';
 import { emit, enc } from '../lib/output';
 import { settleApproval } from '../lib/approval';
@@ -28,13 +28,13 @@ export const rollbackCommand = new Command('rollback')
         : { previous: true };
 
     const request = { environment: opts.env, ...target };
-    const op = { type: 'rollback', module: opts.module, request };
+    const op = { type: 'rollback', module: moduleRef(ctx, opts.module), request };
     if (await scheduleIfRequested(ctx, workspace, opts.at, op)) return;
     const result = await settleApproval(
       ctx,
       workspace,
       await authedClient(ctx).post<{ version: string; manifestEtag: string }>(
-        `/api/workspaces/${enc(workspace)}/modules/${enc(opts.module)}/rollback`,
+        `/api/workspaces/${enc(workspace)}/modules/${enc(moduleRef(ctx, opts.module))}/rollback`,
         request
       )
     );

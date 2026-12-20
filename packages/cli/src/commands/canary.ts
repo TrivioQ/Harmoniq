@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { Command } from 'commander';
-import { authedClient, requireWorkspace, resolveContext } from '../lib/context';
+import { authedClient, requireWorkspace, resolveContext, moduleRef } from '../lib/context';
 import { CliError, EXIT } from '../lib/errors';
 import { emit, enc } from '../lib/output';
 import { settleApproval } from '../lib/approval';
@@ -114,12 +114,15 @@ const setTraffic = target(new Command('set-traffic'))
       ...(opts.versionId && { versionId: opts.versionId }),
       ...(targeting && { targeting }),
     };
-    const op = { type: 'canary_traffic', module: opts.module, request };
+    const op = { type: 'canary_traffic', module: moduleRef(ctx, opts.module), request };
     if (await scheduleIfRequested(ctx, workspace, opts.at, op)) return;
     const result = await settleApproval(
       ctx,
       workspace,
-      await authedClient(ctx).put<CanaryResult>(path(workspace, opts.module), request)
+      await authedClient(ctx).put<CanaryResult>(
+        path(workspace, moduleRef(ctx, opts.module)),
+        request
+      )
     );
     if (!result) return;
     emit(
@@ -137,12 +140,15 @@ const promote = target(new Command('promote'))
     const ctx = await resolveContext(command);
     const workspace = requireWorkspace(ctx);
     const request = { environment: opts.env, ...(opts.reason && { reason: opts.reason }) };
-    const op = { type: 'canary_promote', module: opts.module, request };
+    const op = { type: 'canary_promote', module: moduleRef(ctx, opts.module), request };
     if (await scheduleIfRequested(ctx, workspace, opts.at, op)) return;
     const result = await settleApproval(
       ctx,
       workspace,
-      await authedClient(ctx).post<CanaryResult>(path(workspace, opts.module, '/promote'), request)
+      await authedClient(ctx).post<CanaryResult>(
+        path(workspace, moduleRef(ctx, opts.module), '/promote'),
+        request
+      )
     );
     if (!result) return;
     emit(ctx, result, `Promoted canary ${opts.module} ${result.version} in ${opts.env}`);
@@ -156,9 +162,12 @@ const advance = target(new Command('advance'))
     const result = await settleApproval(
       ctx,
       workspace,
-      await authedClient(ctx).post<CanaryResult>(path(workspace, opts.module, '/advance'), {
-        environment: opts.env,
-      })
+      await authedClient(ctx).post<CanaryResult>(
+        path(workspace, moduleRef(ctx, opts.module), '/advance'),
+        {
+          environment: opts.env,
+        }
+      )
     );
     if (!result) return;
     emit(
@@ -178,12 +187,15 @@ const abort = target(new Command('abort'))
     const ctx = await resolveContext(command);
     const workspace = requireWorkspace(ctx);
     const request = { environment: opts.env, ...(opts.reason && { reason: opts.reason }) };
-    const op = { type: 'canary_abort', module: opts.module, request };
+    const op = { type: 'canary_abort', module: moduleRef(ctx, opts.module), request };
     if (await scheduleIfRequested(ctx, workspace, opts.at, op)) return;
     const result = await settleApproval(
       ctx,
       workspace,
-      await authedClient(ctx).post<CanaryResult>(path(workspace, opts.module, '/abort'), request)
+      await authedClient(ctx).post<CanaryResult>(
+        path(workspace, moduleRef(ctx, opts.module), '/abort'),
+        request
+      )
     );
     if (!result) return;
     emit(ctx, result, `Aborted canary ${opts.module} ${result.version} in ${opts.env}`);

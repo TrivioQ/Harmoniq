@@ -155,7 +155,9 @@ func TestAccFullStack(t *testing.T) {
 					resource.TestCheckResourceAttr("harmoniq_workspace.w", "owners.#", "1"),
 					resource.TestCheckResourceAttr("harmoniq_host_app.portal", "id", ws+"/portal"),
 					resource.TestCheckResourceAttr("harmoniq_host_app.portal", "shared_dependencies.react", "^19.0.0"),
-					resource.TestCheckResourceAttr("harmoniq_host_app.portal", "is_default", "false"),
+					// Workspaces start without host apps: the first one created is the default.
+					resource.TestCheckResourceAttr("harmoniq_host_app.portal", "is_default", "true"),
+					resource.TestCheckResourceAttr("harmoniq_workspace.w", "default_host_app", "false"),
 					resource.TestCheckResourceAttr("harmoniq_environment.production", "is_default", "true"),
 					resource.TestCheckResourceAttr("harmoniq_environment.staging", "is_default", "false"),
 					resource.TestCheckResourceAttr("harmoniq_environment.production", "approval_policy.required_approvers", "2"),
@@ -169,7 +171,7 @@ func TestAccFullStack(t *testing.T) {
 					resource.TestCheckResourceAttrPair("harmoniq_alert_rule.errors", "module_id", "harmoniq_remote_module.checkout", "id"),
 					resource.TestCheckResourceAttr("harmoniq_alert_rule.errors", "window_minutes", "5"),
 					resource.TestCheckResourceAttr("harmoniq_approval_policy.staging", "expiry_hours", "48"),
-					resource.TestCheckResourceAttr("data.harmoniq_workspace.w", "host_apps.#", "2"),
+					resource.TestCheckResourceAttr("data.harmoniq_workspace.w", "host_apps.#", "1"),
 					resource.TestCheckResourceAttr("data.harmoniq_environment.production", "frozen", "false"),
 					resource.TestCheckResourceAttr("data.harmoniq_manifest.production", "modules.#", "0"),
 				),
@@ -187,7 +189,7 @@ func TestAccFullStack(t *testing.T) {
 			// The second apply changes nothing.
 			{Config: config(ws, second), PlanOnly: true},
 			// `owners` is applied at creation only and not read back (org keys don't manage members).
-			{ResourceName: "harmoniq_workspace.w", ImportState: true, ImportStateId: os.Getenv("HARMONIQ_TEST_ORG") + "/" + ws, ImportStateVerify: true, ImportStateVerifyIgnore: []string{"owners"}},
+			{ResourceName: "harmoniq_workspace.w", ImportState: true, ImportStateId: os.Getenv("HARMONIQ_TEST_ORG") + "/" + ws, ImportStateVerify: true, ImportStateVerifyIgnore: []string{"owners", "default_host_app"}},
 			{ResourceName: "harmoniq_host_app.portal", ImportState: true, ImportStateVerify: true},
 			{ResourceName: "harmoniq_environment.staging", ImportState: true, ImportStateVerify: true},
 			{ResourceName: "harmoniq_remote_module.checkout", ImportState: true, ImportStateIdFunc: wsScoped("harmoniq_remote_module.checkout", ws), ImportStateVerify: true},

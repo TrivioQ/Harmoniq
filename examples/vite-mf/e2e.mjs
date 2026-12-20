@@ -68,7 +68,11 @@ const { accessToken } = await fetch(`${REGISTRY}/api/auth/dev/login`, {
   if (!r.ok) throw new Error(`Dev login failed (HTTP ${r.status}); is HARMONIQ_DEV_LOGIN=1 set?`);
   return r.json();
 });
-await api('POST', '/api/workspaces', accessToken, { name: 'Vite MF example', slug: ws });
+await api('POST', '/api/workspaces', accessToken, {
+  name: 'Vite MF example',
+  slug: ws,
+  defaultHostApp: true,
+});
 for (const slug of ['greeting', 'cart']) {
   await api('POST', `/api/workspaces/${ws}/modules`, accessToken, {
     hostApp: 'default',

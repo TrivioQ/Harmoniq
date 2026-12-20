@@ -12,8 +12,8 @@ import { createInvitation } from './invitations';
 import { type ManifestPublisher, publishedPaths } from './manifestPublisher';
 
 /**
- * A new workspace with its creator as owner and a default host app (staging and
- * production). Runs as the system role: the tenant doesn't exist yet. ORG-08: created
+ * A new workspace with its creator as owner and, with `defaultHostApp`, a default host app
+ * (staging and production). Runs as the system role: the tenant doesn't exist yet. ORG-08: created
  * inside an organization when `organizationId` is given.
  */
 export async function createWorkspace(
@@ -25,6 +25,8 @@ export async function createWorkspace(
     owners?: string[];
     /** INST-34: the instance's default (90 days unless set in the admin panel). */
     retentionDays?: number;
+    /** Create the `default` host app (default false). */
+    defaultHostApp?: boolean;
   },
   /** A user becomes the owner. An org API key (IaC-01) creates it ownerless: org admins administer it. */
   creator: { userId: string; ip?: string } | { apiKeyId: string; ip?: string },
@@ -79,20 +81,22 @@ export async function createWorkspace(
           },
         });
       }
-      await tx.hostApp.create({
-        data: {
-          workspaceId: ws.id,
-          name: 'Default',
-          slug: 'default',
-          isDefault: true,
-          Environments: {
-            create: [
-              { name: 'Staging', slug: 'staging' },
-              { name: 'Production', slug: 'production', isDefault: true },
-            ],
+      if (input.defaultHostApp) {
+        await tx.hostApp.create({
+          data: {
+            workspaceId: ws.id,
+            name: 'Default',
+            slug: 'default',
+            isDefault: true,
+            Environments: {
+              create: [
+                { name: 'Staging', slug: 'staging' },
+                { name: 'Production', slug: 'production', isDefault: true },
+              ],
+            },
           },
-        },
-      });
+        });
+      }
       await tx.auditEvent.create({
         data: {
           workspaceId: ws.id,

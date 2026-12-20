@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { Command } from 'commander';
-import { authedClient, requireWorkspace, resolveContext } from '../lib/context';
+import { authedClient, requireWorkspace, resolveContext, moduleRef } from '../lib/context';
 import { emit, enc } from '../lib/output';
 import { AT_OPTION, scheduleIfRequested } from '../lib/schedule';
 
@@ -24,10 +24,10 @@ function killSwitch(disabled: boolean) {
     const ctx = await resolveContext(cmd);
     const workspace = requireWorkspace(ctx);
     const request = { environment: opts.env, disabled, ...(disabled && { reason: opts.reason }) };
-    const op = { type: 'kill_switch', module: opts.module, request };
+    const op = { type: 'kill_switch', module: moduleRef(ctx, opts.module), request };
     if (await scheduleIfRequested(ctx, workspace, opts.at, op)) return;
     const result = await authedClient(ctx).put<KillSwitchResult>(
-      `/api/workspaces/${enc(workspace)}/modules/${enc(opts.module)}/kill-switch`,
+      `/api/workspaces/${enc(workspace)}/modules/${enc(moduleRef(ctx, opts.module))}/kill-switch`,
       request
     );
     emit(

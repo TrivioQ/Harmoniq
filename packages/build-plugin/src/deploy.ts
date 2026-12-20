@@ -24,6 +24,11 @@ export interface HarmoniqBuildOptions {
   apiKey?: string;
   /** Defaults to HARMONIQ_WORKSPACE. */
   workspace?: string;
+  /**
+   * Host app of `module`, needed when its slug exists in several host apps. Defaults to
+   * HARMONIQ_HOST_APP.
+   */
+  hostApp?: string;
   /** Defaults to GITHUB_SHA / CI_COMMIT_SHA. */
   commitSha?: string;
   /**
@@ -137,9 +142,12 @@ export async function harmoniqDeploy(options: HarmoniqBuildOptions): Promise<Har
   if (missing.length) throw new Error(`[harmoniq] Missing ${missing.join(', ')}`);
 
   const commitSha = options.commitSha ?? process.env.GITHUB_SHA ?? process.env.CI_COMMIT_SHA;
+  const hostApp = options.hostApp ?? process.env.HARMONIQ_HOST_APP;
+  const moduleRef =
+    hostApp && !options.module.includes('/') ? `${hostApp}/${options.module}` : options.module;
   const changeTicket = options.changeTicket ?? process.env.HARMONIQ_CHANGE_TICKET;
   const res = await fetch(
-    `${registryUrl}/api/workspaces/${encodeURIComponent(workspace!)}/modules/${encodeURIComponent(options.module)}/deploy`,
+    `${registryUrl}/api/workspaces/${encodeURIComponent(workspace!)}/modules/${encodeURIComponent(moduleRef)}/deploy`,
     {
       method: 'POST',
       headers: {

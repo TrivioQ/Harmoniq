@@ -105,6 +105,7 @@ describe('Staged rollouts (M3.5)', () => {
     const stats = (n: number, errors: number, p95: number | null = null) => ({
       sampleCount: n,
       errorCount: errors,
+      mountErrorCount: 0,
       loadSuccessRate: n ? (n - errors) / n : null,
       p50LoadMs: null,
       p95LoadMs: p95,

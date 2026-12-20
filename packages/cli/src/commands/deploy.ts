@@ -3,7 +3,7 @@
 
 import { Command } from 'commander';
 import { isValidBundle, validateBundle } from '@harmoniq/core/dist/validation/bundle';
-import { authedClient, requireWorkspace, resolveContext } from '../lib/context';
+import { authedClient, requireWorkspace, resolveContext, moduleRef } from '../lib/context';
 import { CliError, EXIT } from '../lib/errors';
 import { resolveIntegrity } from '../lib/integrity';
 import { emit, enc } from '../lib/output';
@@ -107,14 +107,14 @@ export const deployCommand = new Command('deploy')
       ...(canary !== undefined && { canary: { trafficPercent: canary, targeting } }),
       ...(rollout && { canary: { rollout, targeting } }),
     };
-    const op = { type: 'deploy', module: opts.module, request };
+    const op = { type: 'deploy', module: moduleRef(ctx, opts.module), request };
     if (await scheduleIfRequested(ctx, workspace, opts.at, op)) return;
     const result = await settleApproval(
       ctx,
       workspace,
       await withGateReport(() =>
         authedClient(ctx).post<Record<string, unknown>>(
-          `/api/workspaces/${enc(workspace)}/modules/${enc(opts.module)}/deploy`,
+          `/api/workspaces/${enc(workspace)}/modules/${enc(moduleRef(ctx, opts.module))}/deploy`,
           request
         )
       )

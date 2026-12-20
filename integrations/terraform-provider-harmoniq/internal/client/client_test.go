@@ -105,3 +105,22 @@ func TestDeleteWorkspaceConfirmsTheSlug(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestCreateWorkspaceSendsTheDefaultHostAppChoice(t *testing.T) {
+	for _, want := range []bool{false, true} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			var body map[string]any
+			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+				t.Fatal(err)
+			}
+			if r.URL.Path != "/api/orgs/acme/workspaces" || body["defaultHostApp"] != want {
+				t.Errorf("unexpected %s %v", r.URL.Path, body)
+			}
+			w.WriteHeader(http.StatusCreated)
+		}))
+		if err := New(srv.URL, "k", "").CreateWorkspace(context.Background(), "acme", "shop", "Shop", nil, want); err != nil {
+			t.Fatal(err)
+		}
+		srv.Close()
+	}
+}

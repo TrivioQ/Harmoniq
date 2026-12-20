@@ -58,6 +58,7 @@ describe('Workspace owners in organizations (TLC-05)', () => {
       name: 'Shop',
       slug: ws,
       owners: [invitee.toUpperCase()],
+      defaultHostApp: true,
     });
     expect(res.statusCode).toBe(201);
     expect(res.json().owners).toEqual([invitee]);

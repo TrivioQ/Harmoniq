@@ -21,13 +21,21 @@ describe('Tenant isolation', () => {
     integrity: 'sha384-abc',
   };
 
-  const deploy = (slug: string, moduleId: string, token: string) =>
-    app.inject({
+  // A new version each time: re-sending the active version is a no-op (B5).
+  let deploys = 0;
+  const deploy = (slug: string, moduleId: string, token: string) => {
+    const version = `1.0.${++deploys}`;
+    return app.inject({
       method: 'POST',
       url: `/api/workspaces/${slug}/modules/${moduleId}/deploy`,
       headers: bearer(token),
-      payload: deployBody,
+      payload: {
+        ...deployBody,
+        version,
+        url: `https://cdn.example.com/checkout/${version}/remoteEntry.js`,
+      },
     });
+  };
 
   beforeAll(async () => {
     app = await buildApp();

@@ -1094,3 +1094,58 @@ This document breaks the Harmoniq build into sequential phases (0–9). Each pha
 - MFA, session policies and audit streaming for security reviews
 - A system admin panel that shows what needs attention, runs and retries jobs, rotates secrets, delegates by role, supports automation, and can't lock its admins out
 - Feature doc [`tenant-administration.md`](./features/tenant-administration.md) updated per sub-phase; `docs/openapi.json`, `api-reference.md`, `database-schema.md`, Terraform provider docs and `self-hosting.md` (new environment variables) updated with each PR
+
+## Phase 10 — Enterprise MFE Operations
+
+The enterprise-shop evaluation ([`examples/enterprise-shop`](../examples/enterprise-shop/README.md)) checked Harmoniq against a five-module, two-host organization. 10.1 fixes what it found broken; 10.2–10.8 are the larger gaps, each with a design in `docs/features/` to review before work starts.
+
+### 10.1 Evaluation fixes
+
+- [x] One active version per module and environment under concurrent deploys: environment row lock, partial unique indexes (VER-03, B1)
+- [x] CDN copy published within the request; batched publish worker (B2)
+- [x] "Previous version" and auto-rollback skip rolled-back versions (VER-04, B3)
+- [x] Database sessions in UTC (B4)
+- [x] Version labels name one artifact; idempotent retries (B5)
+- [x] `hostApp/slug` addressing and `--host-app` in the CLI, build plugin and CI templates (B6)
+- [x] Error codes by status, empty JSON bodies, CORP for public routes, IntegrityError, activity actor names, `defaultHostApp`, `/metrics` closed in production
+- [x] Outbound allow-list and bundle validation on in production (G1); render errors as health (G3); override origins (G8); ETag-poll budget (G11); job timing docs (G10); `doctor` across host apps
+
+### 10.2 Shared modules — [design](./features/shared-modules.md)
+
+- [ ] Same-workspace bindings (`follow`, `pin`) (SHR-01–05)
+- [ ] Org bindings with opt-in, `range`, holds on gate and freeze, consumers view (SHR-06–10)
+- [ ] Migrate implicit org sharing to bindings; deprecate (SHR-11–12)
+
+### 10.3 Release sets — [design](./features/release-sets.md)
+
+- [ ] `staged` versions, releases: create, validate, apply, roll back (REL-01–05)
+- [ ] One approval per release, scheduling, `--release-set` from pipelines, webhooks (REL-04, 06, 07, 09)
+- [ ] Release promotion and release canaries (REL-07, 10)
+
+### 10.4 Compatibility contracts — [design](./features/compatibility-contracts.md)
+
+- [ ] `provides`/`requires` for modules and host apps, enforced by the gate (CMP-01–05)
+- [ ] Manifest fields, SDK runtime check, compatibility matrix (CMP-06–08)
+- [ ] Contract schemas and typed event bus (CMP-09)
+
+### 10.5 Signed and private manifests — [design](./features/manifest-trust.md)
+
+- [ ] Signing keys, signatures, JWKS, SDK verification, minimal metadata (MTR-01–05, 09)
+- [ ] Token environments and delivery tokens (MTR-06–08, 10)
+
+### 10.6 Resilient host apps — [design](./features/resilient-hosts.md)
+
+- [ ] Host-mode build plugin embedding a validated fallback manifest (RES-01–03)
+- [ ] Fallback-age reporting and warnings (RES-04, 05)
+- [ ] `create-harmoniq-host` React and Vue starters with CI end-to-end tests (RES-06–08)
+
+### 10.7 Preview environments — [design](./features/preview-environments.md)
+
+- [ ] Base-inheriting previews, refresh on base changes, CLI and CI inputs (PRV-01–04, 08, 09)
+- [ ] Snapshot previews and dashboard diff (PRV-05–07)
+
+### 10.8 Runtime visibility — [design](./features/runtime-visibility.md)
+
+- [ ] Presence beacon, aggregation and fleet view (FLT-01–05, 07, 08)
+- [ ] GC protection for versions still running (FLT-06)
+- [ ] Synthetic runner, variant tokens, checks and gate integration (SYN-01–08)

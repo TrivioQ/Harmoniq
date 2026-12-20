@@ -9,6 +9,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/setplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
@@ -35,6 +36,7 @@ type workspaceModel struct {
 	RetentionDays              types.Int64  `tfsdk:"retention_days"`
 	AllowEphemeralEnvironments types.Bool   `tfsdk:"allow_ephemeral_environments"`
 	Owners                     types.Set    `tfsdk:"owners"`
+	DefaultHostApp             types.Bool   `tfsdk:"default_host_app"`
 }
 
 func (r *workspaceResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
@@ -44,8 +46,8 @@ func (r *workspaceResource) Metadata(_ context.Context, req resource.MetadataReq
 func (r *workspaceResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "A workspace in an organization. Needs an organization API key with the `admin` scope. " +
-			"New workspaces come with a `default` host app (environments `staging` and `production`); " +
-			"import it as `harmoniq_host_app` to manage it, or add your own host apps. " +
+			"New workspaces start without host apps: add them with `harmoniq_host_app` (the first one becomes the " +
+			"default), or set `default_host_app` to start with a `default` host app. " +
 			"Destroying the workspace deletes everything in it.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
@@ -86,6 +88,13 @@ func (r *workspaceResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 					"made in the dashboard and this attribute is not refreshed.",
 				PlanModifiers: []planmodifier.Set{setplanmodifier.UseStateForUnknown()},
 			},
+			"default_host_app": schema.BoolAttribute{
+				Optional: true,
+				Computed: true,
+				Default:  booldefault.StaticBool(false),
+				MarkdownDescription: "Also create a `default` host app (environments `staging` and `production`) with the " +
+					"workspace; import it as `harmoniq_host_app` to manage it. Only applied at creation. Default `false`.",
+			},
 		},
 	}
 }
@@ -119,7 +128,7 @@ func (r *workspaceResource) Create(ctx context.Context, req resource.CreateReque
 			return
 		}
 	}
-	if err := r.client.CreateWorkspace(ctx, plan.Organization.ValueString(), slug, plan.Name.ValueString(), owners); err != nil {
+	if err := r.client.CreateWorkspace(ctx, plan.Organization.ValueString(), slug, plan.Name.ValueString(), owners, plan.DefaultHostApp.ValueBool()); err != nil {
 		resp.Diagnostics.AddError(apiErrorDetail("creating workspace", err))
 		return
 	}

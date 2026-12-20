@@ -91,11 +91,13 @@ describe('GC jobs', () => {
   });
 
   it('never deletes canary versions', async () => {
-    for (let n = 1; n <= 3; n++) await version(n, 'canary', daysAgo(400));
+    // One canary at most per module + environment (CAN-01), older than everything kept.
+    for (let n = 1; n <= 3; n++) await version(n, 'inactive', daysAgo(300 - n));
+    const canary = await version(0, 'canary', daysAgo(400));
     await handleSoftDelete(systemDb, logger, { keepVersions: 1 });
     expect(
-      await systemDb.moduleVersion.count({ where: { remoteModuleId: moduleId, deletedAt: null } })
-    ).toBe(3);
+      await systemDb.moduleVersion.findUniqueOrThrow({ where: { id: canary.id } })
+    ).toMatchObject({ deletedAt: null });
   });
 
   it('hard-deletes after purging bundles, and retries when purging fails', async () => {

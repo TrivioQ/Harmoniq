@@ -53,6 +53,46 @@ The CI audit step failed on high and critical advisories in existing dependencie
 
 All suites. The regenerated `docs/openapi.json` was reviewed: request bodies no longer claim unknown keys are refused (they are stripped), integers carry a safe-integer maximum, and plan limits are optional per key (the old document wrongly required all).
 
+### 2026-12-19 — Outbound allow-list; bundle validation on in production; job timing documented
+
+**Type:** security
+**PR / Branch:** fix/findings-phase-3
+**Refs:** VAL-02, VAL-03; enterprise-shop evaluation G1, G10
+
+#### What changed
+
+- `HARMONIQ_OUTBOUND_ALLOW` (ranges, addresses, hostnames, `*.` wildcards) lets outbound requests reach internal targets (internal CDNs, VPC buckets, webhook and audit receivers, OIDC issuers). The SSRF guard still checks every other host up front and at connect time. Invalid entries stop the registry at startup. It's an operator setting (environment or Helm `env`) on purpose, not an admin-panel setting: widening egress should need a deployment change.
+- Deploy-time bundle validation (`HARMONIQ_VALIDATE_BUNDLES`) is on by default in production; `0` turns it off, and the admin-panel setting still overrides it.
+- Self-hosting docs: which jobs run once a minute (scheduled operations, alerts and auto-rollback, staged-rollout bands, audit streams) and what that means for reaction time.
+
+#### Breaking changes
+
+Production deploys now fetch the bundle: a URL the registry can't reach (an internal CDN not on the allow-list, a bundle uploaded after the deploy call) is refused with `422` until it's reachable, allow-listed, or validation is turned off.
+
+#### Testing
+
+`bundleValidator.test.ts` (allowed ranges, IPv4-mapped forms, wildcards, connect-time lookup, guarded fetch, refused entries), `config.test.ts`.
+
+### 2026-12-19 — Error codes by status; empty JSON bodies; /metrics closed by default in production
+
+**Type:** security
+**PR / Branch:** fix/findings-phase-2
+**Refs:** INST-25, RL-01; enterprise-shop evaluation (smaller defects)
+
+#### What changed
+
+- Client errors that aren't an `AppError` are named by status: `429` is `RATE_LIMITED` (was `BAD_REQUEST`), likewise `NOT_FOUND`, `METHOD_NOT_ALLOWED`, `UNSUPPORTED_MEDIA_TYPE`, …; unknown routes answer in the standard envelope.
+- `Content-Type: application/json` with an empty body is treated as no body (was `FST_ERR_CTP_EMPTY_JSON_BODY`); Fastify's parser, with its prototype-poisoning checks, handles every other body.
+- `/metrics` without a token or a separate port answers `403` in production unless `HARMONIQ_METRICS_PUBLIC=1` (was public with a startup warning). Outside production it stays open; `HARMONIQ_METRICS_PUBLIC=0` closes it there too.
+
+#### Breaking changes
+
+Production instances that scrape `/metrics` on the API port without a token must set `HARMONIQ_METRICS_TOKEN`, `HARMONIQ_METRICS_PORT` (Helm: `registry.metricsPort`) or `HARMONIQ_METRICS_PUBLIC=1`. Clients that matched `FST_…` codes in error bodies see status names.
+
+#### Testing
+
+`httpHygiene.test.ts`, `metricsAccess.test.ts`, `config.test.ts`.
+
 ### 2026-10-10 — Contributing guide, license headers, release workflow
 
 **Type:** chore

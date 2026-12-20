@@ -15,8 +15,11 @@ Every command resolves its settings in this order: **flag → environment variab
 | `--registry-url` | `HARMONIQ_REGISTRY_URL` | `http://localhost:4000` |
 | `--api-key`      | `HARMONIQ_API_KEY`      | —                       |
 | `--workspace`    | `HARMONIQ_WORKSPACE`    | —                       |
+| `--host-app`     | `HARMONIQ_HOST_APP`     | —                       |
 | `--profile`      | `HARMONIQ_PROFILE`      | `default`               |
 | `--json`         | —                       | off                     |
+
+`--host-app` names the host app of `--module` when that slug exists in several host apps of the workspace (the registry otherwise answers `409`); `--module storefront/header` does the same for one command. `doctor` also uses it when `--host` isn't given.
 
 API keys are created in the dashboard (workspace settings → API keys) or with `POST /api/workspaces/:ws/api-keys`. Use the `deploy:write` scope for CI.
 
@@ -159,6 +162,8 @@ Creates `pr-123` on first deploy (the workspace must allow preview environments:
 ### `harmoniq doctor`
 
 Explains why a module isn't loading. Checks the registry, the API key, that the manifest resolves and contains the module, that the bundle is reachable with a matching SRI hash and CORS header, that declared `exposes` exist in the bundle's `mf-manifest.json`, and that the CDN copy is current. Exits 2 if any check fails.
+
+Without `--host` (or `--host-app`), and with an API key, it checks every host app that has the environment, each line prefixed with `[host app]`; a host app the module isn't deployed to is skipped, and the check fails only when none has it. Without an API key it checks the default host app.
 
 ```bash
 harmoniq doctor --module checkout --env production

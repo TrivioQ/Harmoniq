@@ -1,7 +1,7 @@
 // Copyright The Harmoniq Authors
 // SPDX-License-Identifier: Apache-2.0
 
-import { App, inject, onScopeDispose, readonly, ref } from 'vue';
+import { App, inject, onErrorCaptured, onScopeDispose, readonly, ref } from 'vue';
 import { EVENTS, HarmoniqClient } from '../index';
 import type { HarmoniqClientOptions } from '../index';
 
@@ -72,4 +72,16 @@ export function useHarmoniq(moduleName: string) {
     loading: readonly(loading),
     error: readonly(error),
   };
+}
+
+/**
+ * G3: call in the setup of the component that renders a remote module. Errors from its
+ * descendants (the module mounting or rendering) are reported to health as mount errors,
+ * then keep propagating to your own error handling.
+ */
+export function useRenderErrorReporting(moduleName: string) {
+  const client = useHarmoniqClient();
+  onErrorCaptured((error) => {
+    client.reportRenderError(moduleName, error);
+  });
 }

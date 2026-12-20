@@ -80,18 +80,23 @@ const manifestRoutes: FastifyPluginAsync = async (fastify) => {
 
   // RL-01/02: per (workspace, client IP); shared across replicas with Redis (RL-03).
   // RL-04: the limit depends on the workspace's plan.
+  // G11: conditional requests (If-None-Match: the SDK polling with its ETag, answered 304
+  // from cache) have their own budget, HARMONIQ_MANIFEST_CONDITIONAL_FACTOR times larger,
+  // so many users behind one corporate egress IP can keep polling. Still bounded: anyone
+  // can send the header.
+  const conditional = (req: FastifyRequest) => !!req.headers['if-none-match'];
   const rateLimit = {
     rateLimit: {
       // An IP over the not-found limit is refused by the handler; don't look its plan up.
       max: async (req: FastifyRequest) =>
         missRetryAfter(req.ip)
           ? manifestRateLimits.hobby
-          : fastify.container.plans.manifestRateLimit(
+          : (await fastify.container.plans.manifestRateLimit(
               (req.params as { workspaceSlug?: string }).workspaceSlug
-            ),
+            )) * (conditional(req) ? fastify.config.manifestConditionalFactor : 1),
       timeWindow: '1 minute',
       keyGenerator: (req: FastifyRequest) =>
-        `${(req.params as { workspaceSlug?: string }).workspaceSlug}:${req.ip}`,
+        `${(req.params as { workspaceSlug?: string }).workspaceSlug}:${req.ip}${conditional(req) ? ':c' : ''}`,
       onExceeded: (req: FastifyRequest) => {
         fastify.metricMeters.manifestRateLimited.add(1, {
           workspace: (req.params as { workspaceSlug?: string }).workspaceSlug ?? '',

@@ -17,6 +17,7 @@
  * npx tsx scripts/harmoniq-admin.ts <command>`.
  */
 import { PrismaClient } from '@prisma/client';
+import { utcSessionUrl } from '@harmoniq/db';
 import {
   grantAdmin,
   listAdmins,
@@ -45,7 +46,7 @@ async function main(argv: string[]) {
     process.exit(2);
   }
 
-  const db = new PrismaClient({ datasources: { db: { url } } });
+  const db = new PrismaClient({ datasources: { db: { url: utcSessionUrl(url) } } });
   try {
     switch (command) {
       case 'grant-admin': {

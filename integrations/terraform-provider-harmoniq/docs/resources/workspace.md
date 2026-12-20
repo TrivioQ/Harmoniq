@@ -3,12 +3,12 @@
 page_title: "harmoniq_workspace Resource - harmoniq"
 subcategory: ""
 description: |-
-  A workspace in an organization. Needs an organization API key with the admin scope. New workspaces come with a default host app (environments staging and production); import it as harmoniq_host_app to manage it, or add your own host apps. Destroying the workspace deletes everything in it.
+  A workspace in an organization. Needs an organization API key with the admin scope. New workspaces start without host apps: add them with harmoniq_host_app (the first one becomes the default), or set default_host_app to start with a default host app. Destroying the workspace deletes everything in it.
 ---
 
 # harmoniq_workspace (Resource)
 
-A workspace in an organization. Needs an organization API key with the `admin` scope. New workspaces come with a `default` host app (environments `staging` and `production`); import it as `harmoniq_host_app` to manage it, or add your own host apps. Destroying the workspace deletes everything in it.
+A workspace in an organization. Needs an organization API key with the `admin` scope. New workspaces start without host apps: add them with `harmoniq_host_app` (the first one becomes the default), or set `default_host_app` to start with a `default` host app. Destroying the workspace deletes everything in it.
 
 ## Example Usage
 
@@ -36,6 +36,7 @@ resource "harmoniq_workspace" "checkout_team" {
 ### Optional
 
 - `allow_ephemeral_environments` (Boolean) Whether deploys may create preview environments (e.g. `pr-123`).
+- `default_host_app` (Boolean) Also create a `default` host app (environments `staging` and `production`) with the workspace; import it as `harmoniq_host_app` to manage it. Only applied at creation. Default `false`.
 - `owners` (Set of String) Emails invited as the workspace's owners when it is created; their first sign-in accepts the invitation. Until one has joined, the organization's admins act as owners. Only applied at creation: organization API keys don't manage members, so later changes are made in the dashboard and this attribute is not refreshed.
 - `retention_days` (Number) Days of version history and snapshots kept (1–3650).
 

@@ -106,6 +106,7 @@ export function acceptEvents(live: LiveVersions, events: HealthEvent[], client?:
       success: e.success,
       loadMs: e.loadMs ?? null,
       errorMessage: e.success ? null : (e.error?.slice(0, 500) ?? null),
+      phase: e.phase ?? 'load',
       clientVersion: client ?? null,
     });
   }
@@ -116,6 +117,7 @@ type StatsRow = {
   variant: string | null;
   sampleCount: number;
   errorCount: number;
+  mountErrorCount?: number;
   p50: number | null;
   p95: number | null;
 };
@@ -126,6 +128,7 @@ const toStats = (row?: StatsRow): HealthStats => {
   return {
     sampleCount,
     errorCount,
+    mountErrorCount: row?.mountErrorCount ?? 0,
     loadSuccessRate: sampleCount ? (sampleCount - errorCount) / sampleCount : null,
     p50LoadMs: row?.p50 == null ? null : Math.round(Number(row.p50)),
     p95LoadMs: row?.p95 == null ? null : Math.round(Number(row.p95)),
@@ -147,6 +150,7 @@ export async function windowStats(
     SELECT variant,
            count(*)::int AS "sampleCount",
            (count(*) FILTER (WHERE NOT success))::int AS "errorCount",
+           (count(*) FILTER (WHERE NOT success AND phase = 'mount'))::int AS "mountErrorCount",
            percentile_cont(0.5) WITHIN GROUP (ORDER BY "loadMs")
              FILTER (WHERE success AND "loadMs" IS NOT NULL) AS p50,
            percentile_cont(0.95) WITHIN GROUP (ORDER BY "loadMs")
@@ -179,14 +183,15 @@ export function topErrors(
   moduleId: string,
   environmentId: string,
   from: Date
-): Promise<Array<{ message: string; count: number; variant: string }>> {
+): Promise<Array<{ message: string; count: number; variant: string; phase: string }>> {
   return tx.$queryRaw`
-    SELECT coalesce("errorMessage", '(no message)') AS message, variant, count(*)::int AS count
+    SELECT coalesce("errorMessage", '(no message)') AS message, variant, phase,
+           count(*)::int AS count
       FROM "ModuleHealthEvent"
      WHERE "remoteModuleId" = ${moduleId} AND "environmentId" = ${environmentId}
        AND "reportedAt" >= ${from} AND NOT success
-     GROUP BY 1, 2
-     ORDER BY 3 DESC
+     GROUP BY 1, 2, 3
+     ORDER BY 4 DESC
      LIMIT 5`;
 }
 

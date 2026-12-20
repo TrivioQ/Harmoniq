@@ -32,7 +32,7 @@ active_version() { # env
 echo "Setup ($WS)"
 TOKEN=$(curl -sf -X POST "$REGISTRY_URL/api/auth/dev/login" -H 'Content-Type: application/json' \
   -d "{\"email\":\"e2e-$WS@example.com\"}" | jq -r .accessToken)
-api POST /api/workspaces "{\"name\":\"E2E\",\"slug\":\"$WS\"}" >/dev/null
+api POST /api/workspaces "{\"name\":\"E2E\",\"slug\":\"$WS\",\"defaultHostApp\":true}" >/dev/null
 api POST "/api/workspaces/$WS/modules" '{"hostApp":"default","name":"Checkout","slug":"checkout"}' >/dev/null
 KEY=$(api POST "/api/workspaces/$WS/api-keys" '{"name":"e2e","scopes":["deploy:write"]}' | jq -r .key)
 pass "workspace, module and deploy key created"

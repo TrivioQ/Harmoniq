@@ -141,12 +141,15 @@ Workspace (RLS tenant) ── WorkspaceMember ── User
 | `metadata`       | `Json?`     | Arbitrary key-value pairs                                                                 |
 | `deployedAt`     | `DateTime`  |                                                                                           |
 | `activatedAt`    | `DateTime?` | Last time it became active; null for aborted canaries, which "rollback to previous" skips |
+| `rolledBackAt`   | `DateTime?` | Set when a rollback, auto-rollback or canary abort took it out; "previous" skips it       |
 | `deletedAt`      | `DateTime?` | Soft-delete timestamp; set by GC                                                          |
 
-**Indexes**: `(workspaceId, remoteModuleId, environmentId, status)`, `(deletedAt)`  
+**Indexes**: `(workspaceId, remoteModuleId, environmentId, status)`, `(deletedAt)`, and two partial unique indexes on `(remoteModuleId, environmentId)`: `ModuleVersion_one_active_key` (`WHERE status = 'active' AND "deletedAt" IS NULL`) and `ModuleVersion_one_canary_key` (the same for `canary`). Prisma can't declare partial indexes; they are created in migration `20261219100000_one_active_version`.  
 **RLS**: enabled, policy on `workspaceId`
 
-**Business rule**: only one version per `(remoteModuleId, environmentId)` may have `status = active` at a time. Enforced by transaction in application layer.
+**Business rule** (VER-03, CAN-01): at most one `active` and one `canary` version per `(remoteModuleId, environmentId)`. Every manifest change locks the environment row (`SELECT … FOR UPDATE`) for its transaction, so changes to one environment run one at a time; the partial unique indexes are the backstop (a violation returns `409`).
+
+**Time zone**: timestamp columns are `timestamp without time zone` holding UTC. The registry runs every database session in UTC (`options=-c TimeZone=UTC` is added to the connection URLs unless they set a time zone), so database-side `now()` defaults agree with the UTC times Prisma writes and compares, whatever the server's time zone.
 
 ### `ApiKey`
 

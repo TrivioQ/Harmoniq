@@ -24,10 +24,33 @@ export function createDbClients(env: NodeJS.ProcessEnv = process.env): DbClients
     // Falling back to the tenant role would make every system query silently return nothing.
     throw new Error('SYSTEM_DATABASE_URL is required (schema owner connection, see .env.example)');
   }
+  const url = env.DATABASE_URL;
   return {
-    db: new PrismaClient(),
-    systemDb: new PrismaClient({ datasources: { db: { url: systemUrl } } }),
+    db: url
+      ? new PrismaClient({ datasources: { db: { url: utcSessionUrl(url) } } })
+      : new PrismaClient(),
+    systemDb: new PrismaClient({ datasources: { db: { url: utcSessionUrl(systemUrl) } } }),
   };
+}
+
+/**
+ * Columns are `timestamp without time zone`: Prisma writes and compares UTC, but
+ * `@default(now())` is written in the session's time zone. On a server not set to UTC
+ * (embedded Postgres on a laptop inherits the machine's zone), defaulted timestamps were
+ * hours off and health/alert windows saw no samples. Every session runs in UTC instead,
+ * unless the URL already sets a time zone.
+ */
+export function utcSessionUrl(url: string): string {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return url; // Not a URL Prisma would accept either; let Prisma report it.
+  }
+  const options = parsed.searchParams.get('options');
+  if (options && /timezone\s*=/i.test(options)) return url;
+  parsed.searchParams.set('options', options ? `${options} -c TimeZone=UTC` : '-c TimeZone=UTC');
+  return parsed.toString();
 }
 
 /**
