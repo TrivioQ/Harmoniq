@@ -27,6 +27,22 @@ None.
 
 ## Change History
 
+### 2026-12-19 — Render-error reporting; override origins; doctor across host apps
+
+**Type:** feature
+**PR / Branch:** fix/findings-phase-3
+**Refs:** HLT-01, M2.6; enterprise-shop evaluation G3, G8, GTH-12
+
+#### What changed
+
+- SDK: `reportRenderError(name, error)`; React `RemoteErrorBoundary` (shows a fallback and reports what its children throw), Vue `useRenderErrorReporting(name)`, Angular `HarmoniqService.reportRenderError`.
+- SDK: `allowOverrides: { origins: [...] }` takes query-string and `localStorage` overrides only from those origins (code-set `overrides` are always used), so a crafted `?harmoniq-override=` link can't load someone else's script. Docs cover CSP.
+- CLI: `doctor` without `--host` checks every host app that has the environment (prefixed `[host]`); a host app without the module is skipped, and the check fails only when none has it.
+
+#### Testing
+
+Client `renderErrors.test.ts`, `client.test.ts` (override origins); CLI `doctor.test.ts`.
+
 ### 2026-12-19 — `--host-app`; IntegrityError
 
 **Type:** bugfix

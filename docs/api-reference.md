@@ -74,7 +74,7 @@ Other client errors carry the name of their status (`METHOD_NOT_ALLOWED`, `PAYLO
 
 ### `GET /api/manifest/:workspaceSlug/:hostAppSlug/:env`
 
-Returns the manifest for one host app environment. No authentication. Rate limited to 600 requests/minute per workspace and client IP. A client IP with more than 120 not-found answers in a minute, across all workspaces, gets `429` with `Retry-After` until the minute ends (`HARMONIQ_MANIFEST_MISS_LIMIT`).
+Returns the manifest for one host app environment. No authentication. Rate limited to 600 requests/minute per workspace and client IP; requests with `If-None-Match` (ETag polling) have their own budget, 10 times larger (`HARMONIQ_MANIFEST_CONDITIONAL_FACTOR`). A client IP with more than 120 not-found answers in a minute, across all workspaces, gets `429` with `Retry-After` until the minute ends (`HARMONIQ_MANIFEST_MISS_LIMIT`).
 
 ```json
 {
@@ -170,7 +170,7 @@ Creates an active version in that environment (the previous one becomes inactive
 
 `ephemeral: { ttlHours }` creates `environment` as a preview environment on first deploy (if the workspace allows it) and extends its expiry on later deploys; expired preview environments are deleted hourly. The response includes `previewUrl` when the host app has a template.
 
-`dryRun: true` validates without deploying and returns the bundle checks (reachable, SRI match, CORS, content type) and the projected manifest diff. With `HARMONIQ_VALIDATE_BUNDLES=1`, real deploys are validated too and rejected with `422` on failure. The registry only fetches public HTTPS URLs and never follows redirects.
+`dryRun: true` validates without deploying and returns the bundle checks (reachable, SRI match, CORS, content type) and the projected manifest diff. Real deploys are validated too in production (or with `HARMONIQ_VALIDATE_BUNDLES=1`; `0` turns it off) and rejected with `422` on failure. The registry only fetches public HTTPS URLs, plus internal ones listed in `HARMONIQ_OUTBOUND_ALLOW`, and never follows redirects.
 
 ### `POST /api/workspaces/:ws/modules/:moduleRef/rollback` — `module:deploy`
 
@@ -351,17 +351,26 @@ Load outcomes from host apps (the SDK sends these when `reportHealth` is on). JS
 {
   "events": [
     { "module": "checkout", "version": "1.2.3", "success": true, "loadMs": 142 },
-    { "module": "checkout", "version": "1.3.0", "success": false, "error": "ChunkLoadError: …" }
+    { "module": "checkout", "version": "1.3.0", "success": false, "error": "ChunkLoadError: …" },
+    {
+      "module": "checkout",
+      "version": "1.3.0",
+      "success": false,
+      "error": "TypeError: …",
+      "phase": "mount"
+    }
   ],
   "client": "harmoniq-js/1.0.0"
 }
 ```
 
+`phase` is `load` (default) or `mount`: the module loaded but threw while mounting or rendering (`reportRenderError` in the SDK). Both count as failures.
+
 Returns `202 { accepted, rejected }`. Only modules and versions that are live (active or canary) in the environment are stored; the registry sets `variant` from the version. Unknown environment → `404`.
 
 ### `GET /api/workspaces/:ws/modules/:moduleRef/health?environment=` — read
 
-HLT-02/03: the last 5 minutes. `loadSuccessRate` (0–1), `p50LoadMs`, `p95LoadMs` (successful loads), `errorCount`, `sampleCount` and `trend` (`improving`, `degrading`, `steady` or `insufficient_data`, against the previous 5 minutes), plus `variants.stable` / `variants.canary` with the same fields, `topErrors` and `hourly` (last 24 hours).
+HLT-02/03: the last 5 minutes. `loadSuccessRate` (0–1), `p50LoadMs`, `p95LoadMs` (successful loads), `errorCount` (of which `mountErrorCount` while mounting), `sampleCount` and `trend` (`improving`, `degrading`, `steady` or `insufficient_data`, against the previous 5 minutes), plus `variants.stable` / `variants.canary` with the same fields, `topErrors` (message, variant, `phase`, count) and `hourly` (last 24 hours).
 
 ### `GET /api/workspaces/:ws/health?hours=24` — read
 

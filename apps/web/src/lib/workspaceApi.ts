@@ -246,6 +246,8 @@ export interface HourlyHealth {
 export interface HealthStats {
   sampleCount: number;
   errorCount: number;
+  /** G3: of `errorCount`, errors thrown while mounting or rendering (older registries omit it). */
+  mountErrorCount?: number;
   loadSuccessRate: number | null;
   p50LoadMs: number | null;
   p95LoadMs: number | null;
@@ -255,7 +257,7 @@ export interface ModuleHealth extends HealthStats {
   windowMinutes: number;
   trend: 'improving' | 'degrading' | 'steady' | 'insufficient_data';
   variants: { stable: HealthStats; canary: HealthStats };
-  topErrors: Array<{ message: string; variant: string; count: number }>;
+  topErrors: Array<{ message: string; variant: string; phase?: 'load' | 'mount'; count: number }>;
   hourlySince: string;
   hourly: HourlyHealth[];
 }

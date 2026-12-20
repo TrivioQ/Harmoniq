@@ -33,6 +33,26 @@ This feature completes the MVP phase of the Harmoniq Registry by ensuring it is 
 
 ## Change History
 
+### 2026-12-19 — Outbound allow-list; bundle validation on in production; job timing documented
+
+**Type:** security
+**PR / Branch:** fix/findings-phase-3
+**Refs:** VAL-02, VAL-03; enterprise-shop evaluation G1, G10
+
+#### What changed
+
+- `HARMONIQ_OUTBOUND_ALLOW` (ranges, addresses, hostnames, `*.` wildcards) lets outbound requests reach internal targets (internal CDNs, VPC buckets, webhook and audit receivers, OIDC issuers). The SSRF guard still checks every other host up front and at connect time. Invalid entries stop the registry at startup. It's an operator setting (environment or Helm `env`) on purpose, not an admin-panel setting: widening egress should need a deployment change.
+- Deploy-time bundle validation (`HARMONIQ_VALIDATE_BUNDLES`) is on by default in production; `0` turns it off, and the admin-panel setting still overrides it.
+- Self-hosting docs: which jobs run once a minute (scheduled operations, alerts and auto-rollback, staged-rollout bands, audit streams) and what that means for reaction time.
+
+#### Breaking changes
+
+Production deploys now fetch the bundle: a URL the registry can't reach (an internal CDN not on the allow-list, a bundle uploaded after the deploy call) is refused with `422` until it's reachable, allow-listed, or validation is turned off.
+
+#### Testing
+
+`bundleValidator.test.ts` (allowed ranges, IPv4-mapped forms, wildcards, connect-time lookup, guarded fetch, refused entries), `config.test.ts`.
+
 ### 2026-12-19 — Error codes by status; empty JSON bodies; /metrics closed by default in production
 
 **Type:** security

@@ -11,6 +11,7 @@ import {
   PlanSchema,
 } from '@harmoniq/core/dist/schemas/AdminSchemas';
 import { keyId, registerKeyring } from './services/crypto';
+import { parseOutboundAllowList } from './services/outbound';
 
 // Secrets that have shipped in examples, charts or code. Never acceptable in production.
 const KNOWN_DEFAULT_SECRETS = new Set([
@@ -68,6 +69,8 @@ const EnvSchema = z.object({
   HARMONIQ_DEV_LOGIN: z.string().optional(),
   HARMONIQ_AUTH_METHODS: z.string().optional(),
   HARMONIQ_VALIDATE_BUNDLES: z.string().optional(),
+  /** G1: internal ranges and hosts outbound requests may reach (comma-separated). */
+  HARMONIQ_OUTBOUND_ALLOW: z.string().optional(),
   STORAGE_ADAPTER: z.enum(['local', 's3', 'none']).optional(),
   LOCAL_STORAGE_DIR: z.string().default('./data/storage'),
   PUBLIC_URL: z.string().url().optional(),
@@ -84,6 +87,8 @@ const EnvSchema = z.object({
   HARMONIQ_MANIFEST_RATE_LIMIT_ENTERPRISE: z.coerce.number().int().positive().default(10000),
   HARMONIQ_WRITE_RATE_LIMIT: z.coerce.number().int().positive().default(300),
   HARMONIQ_MANIFEST_MISS_LIMIT: z.coerce.number().int().positive().default(120),
+  /** G11: conditional manifest requests (If-None-Match) get this many times the limit. */
+  HARMONIQ_MANIFEST_CONDITIONAL_FACTOR: z.coerce.number().int().min(1).max(1000).default(10),
   TLS_CERT_FILE: z.string().optional(),
   TLS_KEY_FILE: z.string().optional(),
   /** PLN-03: gate features by plan (hosted). Off: every plan has every feature (PLN-02). */
@@ -153,6 +158,8 @@ export interface Config {
   gcKeepVersions: number;
   /** B2: manifest.publish workers per replica. */
   publishConcurrency: number;
+  /** G11: budget multiplier for conditional manifest requests (ETag polling). */
+  manifestConditionalFactor: number;
   /**
    * DOM-04: days after the first start with domain verification during which unverified
    * trusted domains still work for SSO sign-in (never for discovery). 0 enforces at once.
@@ -178,6 +185,8 @@ export interface Config {
   authMethods: { allowed: AuthMethod[]; fromEnvironment: boolean };
   /** Fetch and verify every bundle on deploy (dry runs always validate). */
   validateBundles: boolean;
+  /** G1: `HARMONIQ_OUTBOUND_ALLOW` entries (validated). */
+  outboundAllow: string[];
   /** RL-01: manifest requests per minute per (workspace, client IP). */
   /** RL-01/04: manifest requests per minute per (workspace, IP), by plan. */
   manifestRateLimit: number;
@@ -372,6 +381,16 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const e = parsed.data;
   const isProduction = e.NODE_ENV === 'production';
 
+  const outboundAllow = (e.HARMONIQ_OUTBOUND_ALLOW ?? '')
+    .split(',')
+    .map((entry) => entry.trim())
+    .filter(Boolean);
+  try {
+    parseOutboundAllowList(outboundAllow);
+  } catch (err) {
+    throw new ConfigError((err as Error).message);
+  }
+
   let jwtSecret = e.JWT_SECRET;
   if (isProduction) {
     if (!jwtSecret || KNOWN_DEFAULT_SECRETS.has(jwtSecret) || jwtSecret.length < 32) {
@@ -474,6 +493,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     },
     gcKeepVersions: e.HARMONIQ_GC_KEEP_VERSIONS,
     publishConcurrency: e.HARMONIQ_PUBLISH_CONCURRENCY,
+    manifestConditionalFactor: e.HARMONIQ_MANIFEST_CONDITIONAL_FACTOR,
     domainGraceDays: e.HARMONIQ_DOMAIN_GRACE_DAYS,
     auditRetentionDays: e.HARMONIQ_AUDIT_RETENTION_DAYS,
     tenantRestoreDays: e.HARMONIQ_TENANT_RESTORE_DAYS,
@@ -532,6 +552,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     localStorageDir: e.LOCAL_STORAGE_DIR,
     publicUrl: (e.PUBLIC_URL ?? `http://localhost:${e.PORT}`).replace(/\/$/, ''),
     storage: resolveStorage(e, isProduction),
-    validateBundles: e.HARMONIQ_VALIDATE_BUNDLES === '1' || e.HARMONIQ_VALIDATE_BUNDLES === 'true',
+    // VAL-02: on by default in production (G1/GTH-7); HARMONIQ_VALIDATE_BUNDLES=0 opts out.
+    validateBundles: flag(e.HARMONIQ_VALIDATE_BUNDLES) ?? isProduction,
+    outboundAllow,
   };
 }

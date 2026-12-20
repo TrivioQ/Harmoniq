@@ -163,6 +163,8 @@ Creates `pr-123` on first deploy (the workspace must allow preview environments:
 
 Explains why a module isn't loading. Checks the registry, the API key, that the manifest resolves and contains the module, that the bundle is reachable with a matching SRI hash and CORS header, that declared `exposes` exist in the bundle's `mf-manifest.json`, and that the CDN copy is current. Exits 2 if any check fails.
 
+Without `--host` (or `--host-app`), and with an API key, it checks every host app that has the environment, each line prefixed with `[host app]`; a host app the module isn't deployed to is skipped, and the check fails only when none has it. Without an API key it checks the default host app.
+
 ```bash
 harmoniq doctor --module checkout --env production
 ✓ registry reachable: https://registry.acme.dev

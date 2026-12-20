@@ -43,6 +43,20 @@ None.
 
 ## Change History
 
+### 2026-12-19 — Separate budget for ETag polling
+
+**Type:** feature
+**PR / Branch:** fix/findings-phase-3
+**Refs:** RL-01, RL-02, RL-04; enterprise-shop evaluation G11
+
+#### What changed
+
+- Manifest requests with `If-None-Match` (the SDK's polling, answered `304` from cache) are limited on their own key, `HARMONIQ_MANIFEST_CONDITIONAL_FACTOR` (default 10) times the plan's limit per workspace and IP. Users behind one corporate egress IP no longer exhaust the budget by polling. Unconditional requests keep the plan's limit.
+
+#### Testing
+
+`manifestLimits.test.ts`.
+
 ### 2026-12-19 — Published copy within the request; faster publish queue; CORP for public responses
 
 **Type:** performance

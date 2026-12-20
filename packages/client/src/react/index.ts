@@ -117,3 +117,40 @@ export function useRemoteModule(moduleName: string): UseRemoteModuleResult {
   }
   return { ...none, loading: !fetchError, error: fetchError };
 }
+
+export interface RemoteErrorBoundaryProps {
+  /** The module rendered inside, as named in the manifest. */
+  module: string;
+  /** Rendered instead of the children after an error. Default: nothing. */
+  fallback?: ReactNode | ((error: Error) => ReactNode);
+  children?: ReactNode;
+}
+
+/**
+ * G3: wraps a remote module's UI. An error it throws while rendering is caught (the rest
+ * of the page keeps working), shown as `fallback`, and reported to health as a mount
+ * error, so alerts, canary gates and auto-rollback see it.
+ */
+export class RemoteErrorBoundary extends React.Component<
+  RemoteErrorBoundaryProps,
+  { error: Error | null }
+> {
+  static override contextType = HarmoniqContext;
+  declare context: HarmoniqClient | null;
+  override state: { error: Error | null } = { error: null };
+
+  static getDerivedStateFromError(error: Error) {
+    return { error };
+  }
+
+  override componentDidCatch(error: Error) {
+    this.context?.reportRenderError(this.props.module, error);
+  }
+
+  override render() {
+    const { error } = this.state;
+    if (!error) return this.props.children ?? null;
+    const { fallback } = this.props;
+    return typeof fallback === 'function' ? fallback(error) : (fallback ?? null);
+  }
+}

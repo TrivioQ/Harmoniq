@@ -1134,6 +1134,10 @@
                         "error": {
                           "type": "string",
                           "maxLength": 500
+                        },
+                        "phase": {
+                          "type": "string",
+                          "enum": ["load", "mount"]
                         }
                       },
                       "required": ["module", "version", "success"],

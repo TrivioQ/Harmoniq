@@ -533,6 +533,26 @@ describe('HarmoniqClient', () => {
       expect(warn).toHaveBeenCalled();
     });
 
+    it('takes query-string overrides only from allowed origins (G8)', async () => {
+      vi.stubGlobal('location', {
+        search:
+          '?harmoniq-override=checkout@https://evil.example/x.js,nav@http://localhost:5173/nav.js',
+      });
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const { fetchImpl } = fakeRegistry([manifest('1.0.0')]);
+      const client = new HarmoniqClient({
+        ...options(fetchImpl),
+        allowOverrides: { origins: ['http://localhost:5173/'] },
+        overrides: { footer: 'https://cdn.partner.example/footer.js' }, // set in code: trusted
+      });
+      await client.init();
+      expect(client.getOverrides()).toEqual({
+        nav: 'http://localhost:5173/nav.js',
+        footer: 'https://cdn.partner.example/footer.js',
+      });
+      expect(client.getModuleEntry('checkout')?.version).toBe('1.0.0');
+    });
+
     it('rejects non-http override URLs', async () => {
       const { fetchImpl } = fakeRegistry([manifest('1.0.0')]);
       const client = new HarmoniqClient({

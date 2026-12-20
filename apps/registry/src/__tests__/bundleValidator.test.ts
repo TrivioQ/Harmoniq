@@ -1,9 +1,14 @@
 // Copyright The Harmoniq Authors
 // SPDX-License-Identifier: Apache-2.0
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, afterEach } from 'vitest';
 import { checkPublicUrl, isPrivateAddress } from '../services/bundleValidator';
-import { createSafeFetch, guardedLookup } from '../services/outbound';
+import {
+  createSafeFetch,
+  guardedLookup,
+  parseOutboundAllowList,
+  setOutboundAllowList,
+} from '../services/outbound';
 
 describe('SSRF guard', () => {
   it.each([
@@ -70,5 +75,51 @@ describe('SSRF guard', () => {
     const safeFetch = createSafeFetch({ allowHttp: true });
     await expect(safeFetch('http://[::ffff:127.0.0.1]:1/')).rejects.toThrow(/Blocked/);
     await expect(safeFetch('http://localhost:1/')).rejects.toThrow(/Blocked/);
+  });
+
+  describe('allow-list (G1, HARMONIQ_OUTBOUND_ALLOW)', () => {
+    afterEach(() => setOutboundAllowList(parseOutboundAllowList([])));
+
+    it('lets allowed ranges and hosts through, nothing else', async () => {
+      setOutboundAllowList(parseOutboundAllowList(['10.20.0.0/16', 'fd00::/8', 'localhost']));
+      expect(await checkPublicUrl('https://10.20.3.4/x.js', { allowHttp: false })).toBeNull();
+      expect(await checkPublicUrl('https://[fd00::1]/x.js', { allowHttp: false })).toBeNull();
+      expect(await checkPublicUrl('https://localhost/x.js', { allowHttp: false })).toBeNull();
+      // Outside the list: still refused, metadata included.
+      expect(await checkPublicUrl('https://10.21.0.1/x.js', { allowHttp: false })).toContain(
+        'private'
+      );
+      expect(
+        await checkPublicUrl('http://169.254.169.254/latest/meta-data/', { allowHttp: true })
+      ).toContain('private');
+      // The scheme rule still applies.
+      expect(await checkPublicUrl('http://10.20.3.4/x.js', { allowHttp: false })).toContain(
+        'https'
+      );
+    });
+
+    it('matches IPv4-mapped forms and subdomain wildcards', async () => {
+      setOutboundAllowList(parseOutboundAllowList(['127.0.0.0/8', '::1', '*.corp.example']));
+      expect(await checkPublicUrl('http://[::ffff:127.0.0.1]/', { allowHttp: true })).toBeNull();
+      const lookup = (host: string) =>
+        new Promise<NodeJS.ErrnoException | null>((resolve) =>
+          guardedLookup(host, {}, (e) => resolve(e))
+        );
+      expect(await lookup('localhost')).toBeNull(); // 127.0.0.1 and ::1, both allowed
+      setOutboundAllowList(parseOutboundAllowList(['*.corp.example']));
+      expect((await lookup('localhost'))?.code).toBe('EHOSTBLOCKED');
+    });
+
+    it('lets the guarded fetch connect to an allowed internal target', async () => {
+      setOutboundAllowList(parseOutboundAllowList(['127.0.0.1']));
+      const safeFetch = createSafeFetch({ allowHttp: true });
+      // Port 1 refuses the connection: the guard let it through to the network.
+      await expect(safeFetch('http://127.0.0.1:1/')).rejects.not.toThrow(/Blocked/);
+    });
+
+    it('refuses entries that are neither ranges nor hostnames', () => {
+      expect(() => parseOutboundAllowList(['10.0.0.0/99'])).toThrow(/Invalid range/);
+      expect(() => parseOutboundAllowList(['https://cdn.corp/'])).toThrow(/Invalid entry/);
+    });
   });
 });

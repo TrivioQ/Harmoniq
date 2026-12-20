@@ -83,8 +83,12 @@ export interface HarmoniqClientOptions {
    * `localStorage['harmoniq:overrides']` (`{ "name": "url" }`). Overridden modules have no
    * integrity check. Enable outside production only, e.g.
    * `allowOverrides: process.env.NODE_ENV !== 'production'`.
+   *
+   * G8: `{ origins: ['http://localhost:5173'] }` also allows them, but takes URLs from the
+   * query string and `localStorage` only on those origins, so a crafted link can't point a
+   * module at someone else's script. `overrides` set in code are always used.
    */
-  allowOverrides?: boolean;
+  allowOverrides?: boolean | { origins: string[] };
   overrides?: Record<string, string>;
   /**
    * Query parameter that selects the environment, e.g. `harmoniq-env` for preview links
@@ -134,6 +138,11 @@ export interface ModuleLoadReport {
   success: boolean;
   loadMs?: number;
   error?: unknown;
+  /**
+   * G3: `load` (default) for fetching and evaluating the entry; `mount` for an error the
+   * module threw after loading, while mounting or rendering.
+   */
+  phase?: 'load' | 'mount';
 }
 
 export interface ModuleEntry {
@@ -216,6 +225,14 @@ function randomId(): string {
   }
 }
 const isHttpUrl = (value: string) => /^https?:\/\//i.test(value);
+/** `scheme://host[:port]` of a URL, or '' when it isn't one. */
+const originOf = (value: string) => {
+  try {
+    return new URL(value).origin;
+  } catch {
+    return '';
+  }
+};
 
 function queryParams(): URLSearchParams | null {
   try {
@@ -272,6 +289,7 @@ export class HarmoniqClient {
     success: boolean;
     loadMs?: number;
     error?: string;
+    phase?: 'mount';
   }> = [];
   private healthTimer: ReturnType<typeof setTimeout> | null = null;
   /** Modules already warned about an integrity hash the loader can't enforce. */
@@ -369,7 +387,14 @@ export class HarmoniqClient {
     } catch {
       stored = {};
     }
-    const merged = { ...stored, ...this.options.overrides, ...overridesFromQuery(params) };
+    const allow = this.options.allowOverrides;
+    const origins =
+      typeof allow === 'object' && allow ? new Set(allow.origins.map(originOf)) : null;
+    // From the page's URL or storage: only on allowed origins, when origins are given.
+    const untrusted = Object.entries({ ...stored, ...overridesFromQuery(params) }).filter(
+      ([, url]) => !origins || origins.has(originOf(url))
+    );
+    const merged = { ...Object.fromEntries(untrusted), ...this.options.overrides };
     return Object.fromEntries(
       Object.entries(merged).filter(([, url]) => typeof url === 'string' && isHttpUrl(url))
     );
@@ -436,6 +461,7 @@ export class HarmoniqClient {
       success: report.success,
       ...(report.loadMs !== undefined && { loadMs: Math.max(0, Math.round(report.loadMs)) }),
       ...(error && !report.success && { error }),
+      ...(report.phase === 'mount' && { phase: 'mount' as const }),
     });
 
     if (this.healthQueue.length >= HEALTH_BATCH_SIZE) {
@@ -450,6 +476,15 @@ export class HarmoniqClient {
   /** Shorthand for a failed load. */
   reportModuleError(name: string, error: unknown) {
     this.reportModuleLoad(name, { success: false, error });
+  }
+
+  /**
+   * G3: a module that loaded but threw while mounting or rendering. Counted as a failed
+   * sample, so alerts, canary gates and auto-rollback see it like a failed load. The React
+   * `RemoteErrorBoundary`, the Vue `useRenderErrorReporting` and the Angular service call it.
+   */
+  reportRenderError(name: string, error: unknown) {
+    this.reportModuleLoad(name, { success: false, error, phase: 'mount' });
   }
 
   /** Sends queued health reports now. Called automatically; safe to call any time. */

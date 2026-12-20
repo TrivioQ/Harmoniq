@@ -576,6 +576,8 @@
     "healthNone": "Aún no hay informes de carga. Activa `reportHealth` en el SDK para ver aquí el éxito y los tiempos de carga.",
     "healthSuccess": "Éxito",
     "healthErrors": "Errores",
+    "healthMountErrors": "{count} al montar",
+    "healthMountTag": "montaje",
     "healthSamples": "Cargas",
     "trend": {
       "improving": "mejorando",

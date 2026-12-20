@@ -25,7 +25,12 @@ import { Plans } from '../services/plans';
 import { Quotas } from '../services/quotas';
 import { UsageMeter } from '../services/usage';
 import { OrgEvents } from '../services/orgEvents';
-import { checkPublicUrl, createSafeFetch } from '../services/outbound';
+import {
+  checkPublicUrl,
+  createSafeFetch,
+  parseOutboundAllowList,
+  setOutboundAllowList,
+} from '../services/outbound';
 
 export interface AppContainer {
   cache: ICache;
@@ -90,6 +95,11 @@ const containerPlugin: FastifyPluginAsync = async (fastify, _options) => {
   const logger = new PinoLogger({ service: 'registry' });
   // Matches the save-time check in routes/workspaces.ts: production endpoints are public.
   guardWorkspaceEndpoints(fastify.config.isProduction);
+  // G1: internal CDNs, buckets and webhook receivers the operator allows (or none).
+  setOutboundAllowList(parseOutboundAllowList(fastify.config.outboundAllow));
+  if (fastify.config.outboundAllow.length) {
+    logger.info(`Outbound requests may reach: ${fastify.config.outboundAllow.join(', ')}`);
+  }
 
   // Resolve Cache
   let cache: ICache;

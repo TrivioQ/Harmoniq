@@ -510,6 +510,8 @@ model ModuleHealthEvent {
   success        Boolean
   loadMs         Int?
   errorMessage   String?
+  /// G3: `load` (fetching/evaluating the entry) or `mount` (threw after loading).
+  phase          String       @default("load")
   clientVersion  String?
   reportedAt     DateTime     @default(now())
   workspace      Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
