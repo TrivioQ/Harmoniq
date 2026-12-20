@@ -47,7 +47,7 @@ export const RolloutGateSchema = z.object({
 export const RolloutScheduleSchema = z
   .object({
     bands: z.array(RolloutBandSchema).min(2).max(20),
-    gate: RolloutGateSchema.default({}),
+    gate: RolloutGateSchema.prefault({}),
   })
   .refine((s) => s.bands.every((b, i) => i === 0 || b.percent > s.bands[i - 1].percent), {
     message: 'Band percentages must increase',

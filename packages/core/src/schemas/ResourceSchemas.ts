@@ -117,7 +117,7 @@ export const UpdateHostAppSchema = z.object({
     .nullable()
     .optional(),
   /** M3.7: package → semver range the host shares with every module; null removes. */
-  sharedDependencies: z.record(z.string().min(1).max(200)).nullable().optional(),
+  sharedDependencies: z.record(z.string(), z.string().min(1).max(200)).nullable().optional(),
   /** M3.7: reject deploys that drop an exposed module the active version had. */
   strictExposes: z.boolean().optional(),
 });

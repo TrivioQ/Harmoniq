@@ -61,7 +61,7 @@ export const WorkspaceStorageConfigSchema = z
      * Plaintext credentials, encrypted before storage and never returned. Optional on
      * update: omit to keep the stored credentials (e.g. when only changing the bucket).
      */
-    credentials: z.record(z.string().min(1)).optional(),
+    credentials: z.record(z.string(), z.string().min(1)).optional(),
     cdnPrefix: z.string().url().optional(),
     pathPrefix: z
       .string()
@@ -88,7 +88,7 @@ export const WorkspaceStorageConfigResponseSchema = z.object({
   endpoint: z.string().optional(),
   cdnPrefix: z.string().optional(),
   pathPrefix: z.string().optional(),
-  maskedCredentials: z.record(z.string()),
+  maskedCredentials: z.record(z.string(), z.string()),
   lastVerifiedAt: z.string().datetime().nullable(),
   updatedAt: z.string().datetime(),
 });

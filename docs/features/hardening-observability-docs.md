@@ -33,6 +33,26 @@ This feature completes the MVP phase of the Harmoniq Registry by ensuring it is 
 
 ## Change History
 
+### 2026-12-20 — Dependency audit: Next.js, undici, Vite, zod 4
+
+**Type:** security
+**PR / Branch:** chore/dependency-audit
+**Refs:** OAS-01
+
+#### What changed
+
+- `pnpm audit --audit-level high --prod` is clean: Next.js 16.4.6 (its own build refuses known-vulnerable versions), undici 7.30.1; overrides for Vite 7.3.8, cross-spawn 7.1.1 and systeminformation 5.33.16 (pulled in by unplugin and the OpenTelemetry auto-instrumentations).
+- zod 3 → 4 (GHSA-mrhx-c7xc-m3w5: memory exhaustion validating oversized arrays); an override maps the zod 3 that the dashboard's API reference viewer pulled in (only through peer ranges that accept 4) to zod 4. Records take an explicit key schema (`z.record(z.string(), …)`); enum-keyed maps (plan limits, features) use `z.partialRecord`, since zod 4 records with enum keys require every key; the rollout gate default uses `.prefault({})` to keep v3's parse-the-default behaviour.
+- JSON Schema generation uses zod's `z.toJSONSchema` (shared helper `services/jsonSchema.ts`) instead of `zod-to-json-schema`, which doesn't support zod 4. Dates stay `string`/`date-time`; enum-keyed maps list their keys; `harmoniq.yaml`'s schema keeps refusing unknown keys.
+
+#### Why
+
+The CI audit step failed on high and critical advisories in existing dependencies.
+
+#### Testing
+
+All suites. The regenerated `docs/openapi.json` was reviewed: request bodies no longer claim unknown keys are refused (they are stripped), integers carry a safe-integer maximum, and plan limits are optional per key (the old document wrongly required all).
+
 ### 2026-12-19 — Outbound allow-list; bundle validation on in production; job timing documented
 
 **Type:** security

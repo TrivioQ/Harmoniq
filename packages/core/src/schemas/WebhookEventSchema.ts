@@ -40,7 +40,7 @@ export type WebhookEventName = z.infer<typeof WebhookEventNameSchema>;
 export const WebhookEventSchema = z.object({
   id: z.string().uuid(),
   event: WebhookEventNameSchema,
-  payload: z.record(z.unknown()),
+  payload: z.record(z.string(), z.unknown()),
   timestamp: z.string().datetime(),
   workspaceId: z.string().cuid(),
 });

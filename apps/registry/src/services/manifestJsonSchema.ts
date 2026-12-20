@@ -1,7 +1,7 @@
 // Copyright The Harmoniq Authors
 // SPDX-License-Identifier: Apache-2.0
 
-import { zodToJsonSchema } from 'zod-to-json-schema';
+import { toJsonSchema } from './jsonSchema';
 import { ManifestSchema } from '@harmoniq/core/dist/schemas/ManifestSchema';
 import { GitOpsConfigSchema } from '@harmoniq/core/dist/schemas/GitOpsConfigSchema';
 
@@ -15,9 +15,7 @@ export function manifestJsonSchema() {
   return {
     $id: MANIFEST_SCHEMA_ID,
     title: 'Harmoniq manifest (schemaVersion 2)',
-    ...allowUnknownProperties(
-      zodToJsonSchema(ManifestSchema, { $refStrategy: 'none', target: 'jsonSchema7' })
-    ),
+    ...allowUnknownProperties(toJsonSchema(ManifestSchema, { target: 'draft-07', io: 'output' })),
   };
 }
 
@@ -33,7 +31,7 @@ export function gitopsJsonSchema() {
     $id: GITOPS_SCHEMA_ID,
     title: 'Harmoniq workspace configuration (harmoniq.yaml, version 1)',
     ...withoutUriFormat(
-      zodToJsonSchema(GitOpsConfigSchema, { $refStrategy: 'none', target: 'jsonSchema7' }),
+      toJsonSchema(GitOpsConfigSchema, { target: 'draft-07', io: 'input', closedObjects: true }),
       TEMPLATE_FIELDS
     ),
   };

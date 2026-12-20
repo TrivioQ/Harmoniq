@@ -10,9 +10,9 @@ export const ModuleSchema = z.object({
   url: z.string().url(),
   integrity: z.string(),
   version: z.string(),
-  dependencies: z.record(z.string()).optional(),
-  exposes: z.record(z.string()).optional(),
-  metadata: z.record(z.unknown()).optional(),
+  dependencies: z.record(z.string(), z.string()).optional(),
+  exposes: z.record(z.string(), z.string()).optional(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
   /** Kill switch (M3.6): hosts must not load this module. */
   disabled: z.boolean().optional(),
   disabledReason: z.string().optional(),
