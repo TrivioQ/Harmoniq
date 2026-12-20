@@ -13,12 +13,19 @@ describe('Metrics access (INST-25)', () => {
     token: process.env.HARMONIQ_METRICS_TOKEN,
     labels: process.env.HARMONIQ_METRICS_TENANT_LABELS,
     port: process.env.HARMONIQ_METRICS_PORT,
+    public: process.env.HARMONIQ_METRICS_PUBLIC,
   };
   const restore = (name: string, value: string | undefined) => {
     if (value === undefined) delete process.env[name];
     else process.env[name] = value;
   };
-  const start = async (env: { token?: string; labels?: string; port?: string }) => {
+  const start = async (env: {
+    token?: string;
+    labels?: string;
+    port?: string;
+    public?: string;
+  }) => {
+    restore('HARMONIQ_METRICS_PUBLIC', env.public);
     restore('HARMONIQ_METRICS_TOKEN', env.token);
     restore('HARMONIQ_METRICS_TENANT_LABELS', env.labels);
     restore('HARMONIQ_METRICS_PORT', env.port);
@@ -35,6 +42,7 @@ describe('Metrics access (INST-25)', () => {
     restore('HARMONIQ_METRICS_TOKEN', saved.token);
     restore('HARMONIQ_METRICS_TENANT_LABELS', saved.labels);
     restore('HARMONIQ_METRICS_PORT', saved.port);
+    restore('HARMONIQ_METRICS_PUBLIC', saved.public);
   });
 
   it('requires the bearer token when one is configured', async () => {
@@ -49,6 +57,17 @@ describe('Metrics access (INST-25)', () => {
   it('stays open without a token (e.g. scraped on a private network)', async () => {
     const a = await start({});
     expect((await scrape(a)).statusCode).toBe(200);
+  });
+
+  it('refuses anonymous scrapes when not public (the production default)', async () => {
+    const a = await start({ public: '0' });
+    const res = await scrape(a);
+    expect(res.statusCode).toBe(403);
+    expect(res.json().error.message).toMatch(/HARMONIQ_METRICS_TOKEN/);
+    await a.close();
+    // A token makes it usable again, with the token.
+    app = await start({ public: '0', token: 'scrape-token-0123456789' });
+    expect((await scrape(app, 'Bearer scrape-token-0123456789')).statusCode).toBe(200);
   });
 
   it('treats an empty token as unset and refuses a short one', async () => {

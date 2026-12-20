@@ -33,6 +33,26 @@ This feature completes the MVP phase of the Harmoniq Registry by ensuring it is 
 
 ## Change History
 
+### 2026-12-19 — Error codes by status; empty JSON bodies; /metrics closed by default in production
+
+**Type:** security
+**PR / Branch:** fix/findings-phase-2
+**Refs:** INST-25, RL-01; enterprise-shop evaluation (smaller defects)
+
+#### What changed
+
+- Client errors that aren't an `AppError` are named by status: `429` is `RATE_LIMITED` (was `BAD_REQUEST`), likewise `NOT_FOUND`, `METHOD_NOT_ALLOWED`, `UNSUPPORTED_MEDIA_TYPE`, …; unknown routes answer in the standard envelope.
+- `Content-Type: application/json` with an empty body is treated as no body (was `FST_ERR_CTP_EMPTY_JSON_BODY`); Fastify's parser, with its prototype-poisoning checks, handles every other body.
+- `/metrics` without a token or a separate port answers `403` in production unless `HARMONIQ_METRICS_PUBLIC=1` (was public with a startup warning). Outside production it stays open; `HARMONIQ_METRICS_PUBLIC=0` closes it there too.
+
+#### Breaking changes
+
+Production instances that scrape `/metrics` on the API port without a token must set `HARMONIQ_METRICS_TOKEN`, `HARMONIQ_METRICS_PORT` (Helm: `registry.metricsPort`) or `HARMONIQ_METRICS_PUBLIC=1`. Clients that matched `FST_…` codes in error bodies see status names.
+
+#### Testing
+
+`httpHygiene.test.ts`, `metricsAccess.test.ts`, `config.test.ts`.
+
 ### 2026-10-10 — Contributing guide, license headers, release workflow
 
 **Type:** chore

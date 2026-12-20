@@ -1127,6 +1127,7 @@ const orgRoutes: FastifyPluginAsync = async (fastify) => {
           name: body.name,
           slug: body.slug,
           owners: body.owners,
+          defaultHostApp: body.defaultHostApp,
           organizationId: request.org!.id,
           retentionDays: fastify.container.settings.gc().defaultRetentionDays,
         },

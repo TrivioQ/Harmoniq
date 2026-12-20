@@ -75,6 +75,8 @@ const entry = client.getModuleEntry('checkout');
 | `'amd'`           | A RequireJS-style `require([url], …)`; AMD loaders can't check hashes (see `strictIntegrity`)                |
 | a function        | Your own loader: `(entry: { name, url, integrity, version }) => Promise<exports>`                            |
 
+When the browser refuses an `esm` module because the bundle doesn't match its hash, `loadModule()` rejects with an `IntegrityError` (`module`, `version`, `url`; message `Integrity mismatch for header@1.1.0: …`) instead of the browser's generic "Failed to fetch dynamically imported module", and that message is what health reports record. (To tell a hash mismatch from a network error, the client fetches the bundle once more, without the hash, only after such a failure.)
+
 ```ts
 const client = new HarmoniqClient({ ...options, loaderMode: 'systemjs', reportHealth: true });
 await client.init();

@@ -51,6 +51,8 @@ const EnvSchema = z.object({
     z.string().min(16, 'HARMONIQ_METRICS_TOKEN must be at least 16 characters').optional()
   ),
   HARMONIQ_METRICS_TENANT_LABELS: z.string().optional(),
+  /** `1`: /metrics open on the API port without a token; `0`: refused. Default: open outside production. */
+  HARMONIQ_METRICS_PUBLIC: z.string().optional(),
   HARMONIQ_METRICS_PORT: z.preprocess(
     (v) => (v === '' ? undefined : v),
     z.coerce.number().int().min(0).max(65_535).optional()
@@ -137,7 +139,16 @@ export interface Config {
    * appear as metric labels only with `tenantLabels` (they name the instance's tenants).
    * With `port`, metrics are served on that port only, not on the API port.
    */
-  metrics: { token?: string; tenantLabels: boolean; port?: number };
+  metrics: {
+    token?: string;
+    tenantLabels: boolean;
+    port?: number;
+    /**
+     * Without a token or a separate port, whether GET /metrics on the API port answers
+     * anyone (HARMONIQ_METRICS_PUBLIC; default: outside production only).
+     */
+    allowPublic: boolean;
+  };
   /** Newest versions kept per module+environment regardless of age, so rollback always works. */
   gcKeepVersions: number;
   /** B2: manifest.publish workers per replica. */
@@ -349,6 +360,10 @@ function resolveStorage(e: z.infer<typeof EnvSchema>, isProduction: boolean): Co
   return { adapter: 'none' };
 }
 
+/** `1`/`true` → true, `0`/`false` → false, anything else (unset) → undefined. */
+const flag = (value: string | undefined) =>
+  value === '1' || value === 'true' ? true : value === '0' || value === 'false' ? false : undefined;
+
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const parsed = EnvSchema.safeParse(env);
   if (!parsed.success) {
@@ -455,6 +470,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       tenantLabels:
         e.HARMONIQ_METRICS_TENANT_LABELS === '1' || e.HARMONIQ_METRICS_TENANT_LABELS === 'true',
       port: e.HARMONIQ_METRICS_PORT,
+      allowPublic: flag(e.HARMONIQ_METRICS_PUBLIC) ?? !isProduction,
     },
     gcKeepVersions: e.HARMONIQ_GC_KEEP_VERSIONS,
     publishConcurrency: e.HARMONIQ_PUBLISH_CONCURRENCY,

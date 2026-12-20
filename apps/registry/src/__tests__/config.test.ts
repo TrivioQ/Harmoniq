@@ -41,6 +41,20 @@ describe('loadConfig', () => {
     ).toThrow(/32 bytes/);
   });
 
+  it('keeps /metrics closed in production unless made public (or protected)', () => {
+    const prod = {
+      NODE_ENV: 'production',
+      JWT_SECRET: strongSecret,
+      HARMONIQ_ENCRYPTION_KEY: validKey,
+    };
+    expect(loadConfig(prod).metrics.allowPublic).toBe(false);
+    expect(loadConfig({ ...prod, HARMONIQ_METRICS_PUBLIC: '1' }).metrics.allowPublic).toBe(true);
+    expect(loadConfig({ NODE_ENV: 'development' }).metrics.allowPublic).toBe(true);
+    expect(
+      loadConfig({ NODE_ENV: 'development', HARMONIQ_METRICS_PUBLIC: 'false' }).metrics.allowPublic
+    ).toBe(false);
+  });
+
   it('accepts a strong production configuration', () => {
     const config = loadConfig({
       NODE_ENV: 'production',

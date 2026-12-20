@@ -788,26 +788,82 @@ type Global = typeof globalThis & {
 };
 
 /**
- * Lets browsers that support it check the hash before the module runs: a module preload
- * with `integrity` fills the module map that the `import()` below then uses.
+ * A module whose bundle does not match its integrity hash (SRI): the browser refused it.
+ * Thrown by `loadModule()` (and reported to health) instead of the browser's generic
+ * "Failed to fetch dynamically imported module".
  */
-function preloadWithIntegrity(url: string, integrity: string) {
-  if (typeof document === 'undefined' || !integrity) return;
+export class IntegrityError extends Error {
+  override readonly name = 'IntegrityError';
+  constructor(
+    readonly module: string,
+    readonly version: string,
+    readonly url: string,
+    options?: { cause?: unknown }
+  ) {
+    super(
+      `Integrity mismatch for ${module}@${version}: ${url} does not match the hash in the manifest (the bundle changed after it was deployed, or the deploy recorded a wrong hash)`,
+      options
+    );
+  }
+}
+
+/**
+ * Lets browsers that support it check the hash before the module runs: a module preload
+ * with `integrity` fills the module map that the `import()` below then uses. Resolves
+ * false when the preload failed (a hash mismatch or a network error), true when it
+ * loaded; null when there is nothing to watch (no DOM, no hash, or an existing preload).
+ */
+function preloadWithIntegrity(url: string, integrity: string): Promise<boolean> | null {
+  if (typeof document === 'undefined' || !integrity) return null;
   const links = document.querySelectorAll('link[rel="modulepreload"]');
-  for (const link of Array.from(links)) if (link.getAttribute('href') === url) return;
+  for (const link of Array.from(links)) if (link.getAttribute('href') === url) return null;
   const link = document.createElement('link');
   link.rel = 'modulepreload';
   link.href = url;
   link.integrity = integrity;
   link.crossOrigin = 'anonymous';
+  const outcome = new Promise<boolean>((resolve) => {
+    link.addEventListener('load', () => resolve(true), { once: true });
+    link.addEventListener('error', () => resolve(false), { once: true });
+  });
   document.head.appendChild(link);
+  return outcome;
+}
+
+/**
+ * Why an ES module import failed. The preload's `error` event fires both for a hash
+ * mismatch and for a network error, so when it failed the bundle is fetched again without
+ * the hash: if that works, the hash is what failed. Otherwise the original error stands.
+ */
+export async function explainImportFailure(
+  error: unknown,
+  ctx: { name: string; version: string; url: string; preload: Promise<boolean> | null },
+  fetchImpl: typeof fetch | undefined = globalThis.fetch
+): Promise<unknown> {
+  if (!ctx.preload || !fetchImpl) return error;
+  const preloaded = await Promise.race([
+    ctx.preload,
+    new Promise<null>((resolve) => setTimeout(() => resolve(null), 2000)),
+  ]);
+  if (preloaded !== false) return error;
+  try {
+    const res = await fetchImpl(ctx.url, { mode: 'cors', credentials: 'omit' });
+    if (res.ok) return new IntegrityError(ctx.name, ctx.version, ctx.url, { cause: error });
+  } catch {
+    // Unreachable: a network problem, not the hash.
+  }
+  return error;
 }
 
 const LOADERS: Record<LoaderMode, ModuleLoader> = {
-  esm: ({ url, integrity }) => {
-    preloadWithIntegrity(url, integrity);
-    // A runtime URL: bundlers must leave this import alone.
-    return import(/* @vite-ignore */ /* webpackIgnore: true */ url);
+  esm: async ({ name, version, url, integrity }) => {
+    const preload = preloadWithIntegrity(url, integrity);
+    try {
+      // A runtime URL: bundlers must leave this import alone.
+      return await import(/* @vite-ignore */ /* webpackIgnore: true */ url);
+    } catch (error) {
+      throw await explainImportFailure(error, { name, version, url, preload });
+    }
   },
   systemjs: ({ url, integrity }) => {
     const { System } = globalThis as Global;

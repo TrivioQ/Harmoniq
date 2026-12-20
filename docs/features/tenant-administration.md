@@ -162,6 +162,24 @@ All API additions are additive. New org roles don't change the meaning of `org_a
 
 ## Change History
 
+### 2026-12-19 — Workspaces without the `default` host app
+
+**Type:** feature
+**PR / Branch:** fix/findings-phase-2
+**Refs:** ORG-08, TLC-05
+
+#### What changed
+
+- `POST /api/workspaces` and `POST /api/orgs/:org/workspaces` take `defaultHostApp` (default `true`). With `false` no `default` host app is created; the first host app created becomes the default, so legacy manifest URLs and `doctor` keep working.
+
+#### Why
+
+Callers that create their own host apps (IaC, scripts) got an extra, unused host app that showed in counts.
+
+#### Testing
+
+`workspaceDefaults.test.ts`.
+
 ### 2026-10-13 — Phase 9.10: system admin dashboard and operations
 
 **Type:** feature  

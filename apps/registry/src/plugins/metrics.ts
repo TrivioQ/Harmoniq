@@ -31,7 +31,9 @@ function tokenMatches(header: string | undefined, expected: string): boolean {
 }
 
 const metricsPlugin: FastifyPluginAsync = async (fastify, _options) => {
-  const { token, tenantLabels, port } = fastify.config.metrics;
+  const { token, tenantLabels, port, allowPublic } = fastify.config.metrics;
+  // No token and no separate port: the API port answers anyone only when allowed.
+  const refuseAnonymous = !token && port === undefined && !allowPublic;
   const exporter = new PrometheusExporter({ preventServerStart: true });
 
   const meterProvider = new MeterProvider({
@@ -88,6 +90,19 @@ const metricsPlugin: FastifyPluginAsync = async (fastify, _options) => {
 
   /** Serves the Prometheus text format; INST-25: requires the scrape token when configured. */
   const serve = (req: IncomingMessage, res: ServerResponse) => {
+    if (refuseAnonymous) {
+      res.writeHead(403, { 'content-type': 'application/json' });
+      res.end(
+        JSON.stringify({
+          error: {
+            code: 'FORBIDDEN',
+            message:
+              'Metrics are not public: set HARMONIQ_METRICS_TOKEN or HARMONIQ_METRICS_PORT (or HARMONIQ_METRICS_PUBLIC=1)',
+          },
+        })
+      );
+      return;
+    }
     if (token && !tokenMatches(req.headers.authorization, token)) {
       res.writeHead(401, { 'content-type': 'application/json', 'www-authenticate': 'Bearer' });
       res.end(
@@ -98,9 +113,13 @@ const metricsPlugin: FastifyPluginAsync = async (fastify, _options) => {
     exporter.getMetricsRequestHandler(req, res);
   };
 
-  if (!token && port === undefined && fastify.config.isProduction) {
+  if (refuseAnonymous) {
     fastify.log.warn(
-      'GET /metrics is public: set HARMONIQ_METRICS_TOKEN or HARMONIQ_METRICS_PORT, or keep the registry port off the internet'
+      'GET /metrics answers 403: set HARMONIQ_METRICS_TOKEN (scrape with a bearer token) or HARMONIQ_METRICS_PORT (a separate, internal port), or HARMONIQ_METRICS_PUBLIC=1 to serve it openly'
+    );
+  } else if (!token && port === undefined && fastify.config.isProduction) {
+    fastify.log.warn(
+      'GET /metrics is public (HARMONIQ_METRICS_PUBLIC=1): keep the registry port off the internet'
     );
   }
 
