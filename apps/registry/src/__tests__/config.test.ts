@@ -41,6 +41,44 @@ describe('loadConfig', () => {
     ).toThrow(/32 bytes/);
   });
 
+  it('keeps /metrics closed in production unless made public (or protected)', () => {
+    const prod = {
+      NODE_ENV: 'production',
+      JWT_SECRET: strongSecret,
+      HARMONIQ_ENCRYPTION_KEY: validKey,
+    };
+    expect(loadConfig(prod).metrics.allowPublic).toBe(false);
+    expect(loadConfig({ ...prod, HARMONIQ_METRICS_PUBLIC: '1' }).metrics.allowPublic).toBe(true);
+    expect(loadConfig({ NODE_ENV: 'development' }).metrics.allowPublic).toBe(true);
+    expect(
+      loadConfig({ NODE_ENV: 'development', HARMONIQ_METRICS_PUBLIC: 'false' }).metrics.allowPublic
+    ).toBe(false);
+  });
+
+  it('validates bundles on deploy in production unless opted out', () => {
+    const prod = {
+      NODE_ENV: 'production',
+      JWT_SECRET: strongSecret,
+      HARMONIQ_ENCRYPTION_KEY: validKey,
+    };
+    expect(loadConfig(prod).validateBundles).toBe(true);
+    expect(loadConfig({ ...prod, HARMONIQ_VALIDATE_BUNDLES: '0' }).validateBundles).toBe(false);
+    expect(loadConfig({ NODE_ENV: 'development' }).validateBundles).toBe(false);
+    expect(
+      loadConfig({ NODE_ENV: 'development', HARMONIQ_VALIDATE_BUNDLES: '1' }).validateBundles
+    ).toBe(true);
+  });
+
+  it('reads the outbound allow-list and refuses a malformed one', () => {
+    expect(
+      loadConfig({ NODE_ENV: 'development', HARMONIQ_OUTBOUND_ALLOW: ' 10.0.0.0/8, cdn.corp ' })
+        .outboundAllow
+    ).toEqual(['10.0.0.0/8', 'cdn.corp']);
+    expect(() =>
+      loadConfig({ NODE_ENV: 'development', HARMONIQ_OUTBOUND_ALLOW: '10.0.0.0/40' })
+    ).toThrow(ConfigError);
+  });
+
   it('accepts a strong production configuration', () => {
     const config = loadConfig({
       NODE_ENV: 'production',

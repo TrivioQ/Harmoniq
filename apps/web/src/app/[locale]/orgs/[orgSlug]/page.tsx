@@ -257,6 +257,10 @@ export default async function OrgHomePage(props: {
                 aria-label={t('slug')}
                 className={`${input} font-mono`}
               />
+              <label className="flex basis-full items-center gap-2 text-xs text-muted-foreground">
+                <input type="checkbox" name="defaultHostApp" defaultChecked />
+                {t('defaultHostApp')}
+              </label>
             </ActionForm>
           </section>
           <section className="rounded-xl border bg-card p-4 space-y-2">

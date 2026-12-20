@@ -199,7 +199,13 @@ describe('Tenant lifecycle (TLC-01..04)', () => {
         201
       );
       expect(
-        (await api(alice, 'POST', `/api/orgs/${org}/workspaces`, { name: ws, slug: ws })).statusCode
+        (
+          await api(alice, 'POST', `/api/orgs/${org}/workspaces`, {
+            name: ws,
+            slug: ws,
+            defaultHostApp: true,
+          })
+        ).statusCode
       ).toBe(201);
       const w = await db().workspace.findUniqueOrThrow({ where: { slug: ws } });
       extraWorkspaces.push(w.id);

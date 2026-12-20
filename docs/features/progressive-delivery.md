@@ -64,6 +64,21 @@ YES (pre-1.0): `CanaryConfigSchema` was removed from `@harmoniq/core` in favour 
 
 ## Change History
 
+### 2026-12-19 — Render errors count as health failures
+
+**Type:** feature
+**PR / Branch:** fix/findings-phase-3
+**Refs:** HLT-01, HLT-03, ALT-03, STG-02, STG-04; enterprise-shop evaluation G3
+
+#### What changed
+
+- Health events carry `phase` (`load` or `mount`); `ModuleHealthEvent.phase` stores it (migration `20261219120000_health_event_phase`). A mount error is a failed sample, so alert rules, canary gates and auto-rollback count errors a module throws after loading, which they couldn't see before.
+- Module health adds `mountErrorCount`; top errors carry their phase; the dashboard shows "N while mounting" and tags mount errors.
+
+#### Testing
+
+`health.test.ts` (mount errors counted, phase in top errors, unknown phases refused); client `renderErrors.test.ts`.
+
 ### 2026-10-09 — Dependency and contract gate (M3.7)
 
 **Type:** feature

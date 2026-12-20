@@ -27,6 +27,37 @@ None.
 
 ## Change History
 
+### 2026-12-19 — Render-error reporting; override origins; doctor across host apps
+
+**Type:** feature
+**PR / Branch:** fix/findings-phase-3
+**Refs:** HLT-01, M2.6; enterprise-shop evaluation G3, G8, GTH-12
+
+#### What changed
+
+- SDK: `reportRenderError(name, error)`; React `RemoteErrorBoundary` (shows a fallback and reports what its children throw), Vue `useRenderErrorReporting(name)`, Angular `HarmoniqService.reportRenderError`.
+- SDK: `allowOverrides: { origins: [...] }` takes query-string and `localStorage` overrides only from those origins (code-set `overrides` are always used), so a crafted `?harmoniq-override=` link can't load someone else's script. Docs cover CSP.
+- CLI: `doctor` without `--host` checks every host app that has the environment (prefixed `[host]`); a host app without the module is skipped, and the check fails only when none has it.
+
+#### Testing
+
+Client `renderErrors.test.ts`, `client.test.ts` (override origins); CLI `doctor.test.ts`.
+
+### 2026-12-19 — `--host-app`; IntegrityError
+
+**Type:** bugfix
+**PR / Branch:** fix/findings-phase-1, fix/findings-phase-2
+**Refs:** SRI-01, SYS-03; enterprise-shop evaluation B6
+
+#### What changed
+
+- CLI: global `--host-app <slug>` (`HARMONIQ_HOST_APP`) qualifies `--module` for deploy, rollback, promote, canary and kill-switch (`hostApp/slug`), for slugs that exist in several host apps; `doctor` uses it when `--host` isn't given. `@harmoniq/build-plugin` takes `hostApp` (`HARMONIQ_HOST_APP`); the GitHub Action and GitLab component take `host-app`.
+- SDK: when the browser refuses an `esm` module over its integrity hash, `loadModule()` rejects with `IntegrityError` ("Integrity mismatch for header@1.1.0: …"), also recorded in health reports, instead of "Failed to fetch dynamically imported module". The preload's `error` event is ambiguous, so the bundle is fetched once more without the hash, only on that failure path.
+
+#### Testing
+
+`packages/cli` `moduleRef.test.ts`; `packages/client` `integrity.test.ts` (mismatch, network failure, no preload, and `loadModule` with a refused preload reporting to health).
+
 ### 2026-10-10 — AMD loader is explicit about integrity
 
 **Type:** feature

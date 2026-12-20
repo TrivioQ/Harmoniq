@@ -1134,6 +1134,10 @@
                         "error": {
                           "type": "string",
                           "maxLength": 500
+                        },
+                        "phase": {
+                          "type": "string",
+                          "enum": ["load", "mount"]
                         }
                       },
                       "required": ["module", "version", "success"],
@@ -4165,6 +4169,10 @@
                   "slug": {
                     "type": "string",
                     "pattern": "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$"
+                  },
+                  "defaultHostApp": {
+                    "type": "boolean",
+                    "default": false
                   }
                 },
                 "required": ["name", "slug"],
@@ -6023,6 +6031,10 @@
                   "slug": {
                     "type": "string",
                     "pattern": "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$"
+                  },
+                  "defaultHostApp": {
+                    "type": "boolean",
+                    "default": false
                   }
                 },
                 "required": ["name", "slug"],

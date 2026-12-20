@@ -100,3 +100,50 @@ describe('Manifest endpoint robustness', () => {
     expect(res.statusCode).toBe(200);
   });
 });
+
+/** G11: ETag polling from many users behind one egress IP. */
+describe('Manifest rate limit for conditional requests', () => {
+  let app: FastifyInstance;
+  let fx: Fixtures;
+  let ws: string;
+  const saved = {
+    limit: process.env.HARMONIQ_MANIFEST_RATE_LIMIT,
+    factor: process.env.HARMONIQ_MANIFEST_CONDITIONAL_FACTOR,
+  };
+  const restore = (name: string, value: string | undefined) => {
+    if (value === undefined) delete process.env[name];
+    else process.env[name] = value;
+  };
+
+  beforeAll(async () => {
+    process.env.HARMONIQ_MANIFEST_RATE_LIMIT = '2';
+    process.env.HARMONIQ_MANIFEST_CONDITIONAL_FACTOR = '3';
+    app = await buildApp();
+    await app.ready();
+    fx = new Fixtures(app);
+    ws = (await fx.workspace()).workspace.slug;
+  });
+
+  afterAll(async () => {
+    restore('HARMONIQ_MANIFEST_RATE_LIMIT', saved.limit);
+    restore('HARMONIQ_MANIFEST_CONDITIONAL_FACTOR', saved.factor);
+    await fx.cleanup();
+    await app.close();
+  });
+
+  it('gives polls with an ETag their own, larger budget', async () => {
+    const ip = '198.51.100.40';
+    const url = `/api/manifest/${ws}/portal/production`;
+    const plain = () => app.inject({ method: 'GET', url, remoteAddress: ip });
+    const first = await plain();
+    expect(first.statusCode).toBe(200);
+    const etag = first.headers.etag as string;
+    const poll = () =>
+      app.inject({ method: 'GET', url, remoteAddress: ip, headers: { 'if-none-match': etag } });
+
+    expect((await plain()).statusCode).toBe(200);
+    expect((await plain()).statusCode).toBe(429); // 2 unconditional requests a minute
+    for (let i = 0; i < 6; i++) expect((await poll()).statusCode).toBe(304); // 2 × 3
+    expect((await poll()).statusCode).toBe(429);
+  });
+});

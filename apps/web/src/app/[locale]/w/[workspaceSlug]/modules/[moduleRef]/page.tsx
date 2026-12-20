@@ -59,7 +59,15 @@ export default async function ModuleDetailPage(props: {
       <td className="px-3 py-1.5">{percent(s.loadSuccessRate)}</td>
       <td className="px-3 py-1.5">{ms(s.p50LoadMs)}</td>
       <td className="px-3 py-1.5">{ms(s.p95LoadMs)}</td>
-      <td className="px-3 py-1.5">{s.errorCount}</td>
+      <td className="px-3 py-1.5">
+        {s.errorCount}
+        {s.mountErrorCount ? (
+          <span className="text-muted-foreground">
+            {' '}
+            ({t('healthMountErrors', { count: s.mountErrorCount })})
+          </span>
+        ) : null}
+      </td>
       <td className="px-3 py-1.5">{s.sampleCount}</td>
     </tr>
   );
@@ -201,9 +209,12 @@ export default async function ModuleDetailPage(props: {
             {health.topErrors.length > 0 && (
               <ul className="text-xs space-y-1">
                 {health.topErrors.map((e) => (
-                  <li key={`${e.variant}:${e.message}`} className="font-mono text-red-700">
-                    {e.count}× [{t(`statuses.${e.variant === 'canary' ? 'canary' : 'active'}`)}]{' '}
-                    {e.message}
+                  <li
+                    key={`${e.variant}:${e.phase ?? 'load'}:${e.message}`}
+                    className="font-mono text-red-700"
+                  >
+                    {e.count}× [{t(`statuses.${e.variant === 'canary' ? 'canary' : 'active'}`)}]
+                    {e.phase === 'mount' ? ` [${t('healthMountTag')}]` : ''} {e.message}
                   </li>
                 ))}
               </ul>

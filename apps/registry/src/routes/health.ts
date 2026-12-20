@@ -81,14 +81,14 @@ const healthRoutes: FastifyPluginAsync = async (fastify) => {
   // HLT-02/03: the last 5 minutes per variant, with trend, top errors and 24h of hours.
   fastify.get<{
     Params: { workspaceSlug: string; moduleRef: string };
-    Querystring: { environment?: string };
+    Querystring: { environment?: string; hostApp?: string };
   }>(
     '/api/workspaces/:workspaceSlug/modules/:moduleRef/health',
     { preHandler: fastify.requireWorkspace('workspace:read') },
     async (request) => {
       if (!request.query.environment) throw new BadRequestError('environment is required');
       return withTenant(request.workspace!.id, async (tx) => {
-        const module = await resolveModule(tx, request.params.moduleRef);
+        const module = await resolveModule(tx, request.params.moduleRef, request.query.hostApp);
         const env = findEnvironment(module, request.query.environment!);
         const to = new Date();
         const from = new Date(to.getTime() - HEALTH_WINDOW_MS);

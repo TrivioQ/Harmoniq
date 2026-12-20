@@ -47,7 +47,11 @@ describe('Infrastructure-as-code lifecycle (IaC-01/02)', () => {
   });
 
   it('lets an admin org key create workspaces in its org, ownerless', async () => {
-    const res = await api(key, 'POST', `/api/orgs/${org}/workspaces`, { name: 'Shop', slug: ws });
+    const res = await api(key, 'POST', `/api/orgs/${org}/workspaces`, {
+      name: 'Shop',
+      slug: ws,
+      defaultHostApp: true,
+    });
     expect(res.statusCode).toBe(201);
     const db = app.container.systemDb;
     const workspace = await db.workspace.findUniqueOrThrow({ where: { slug: ws } });

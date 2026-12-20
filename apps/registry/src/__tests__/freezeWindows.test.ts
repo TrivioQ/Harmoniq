@@ -150,6 +150,7 @@ describe('Freeze windows and owner overrides (M4.2)', () => {
   it('unfreezing clears the window', async () => {
     const res = await api(admin, 'DELETE', freezeUrl());
     expect(res.json()).toMatchObject({ frozen: false, freezeFrom: null, freezeUntil: null });
-    expect((await deploy(admin, '1.2.0')).statusCode).toBe(201);
+    // A new version: re-sending the active one is a no-op (200) that proves nothing here.
+    expect((await deploy(admin, '1.4.0')).statusCode).toBe(201);
   });
 });

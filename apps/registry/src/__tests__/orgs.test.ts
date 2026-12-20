@@ -71,6 +71,7 @@ describe('Organizations (M4.7, ORG-01..15)', () => {
     const created = await api(alice, 'POST', `/api/orgs/${org}/workspaces`, {
       name: 'Shop',
       slug: shop,
+      defaultHostApp: true,
     });
     expect(created.statusCode).toBe(201);
     shopId = (await app.container.systemDb.workspace.findUniqueOrThrow({ where: { slug: shop } }))

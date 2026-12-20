@@ -47,6 +47,7 @@ describe('Cross-organization isolation (MT-10)', () => {
         await api(admin, 'POST', `/api/orgs/${side.org}/workspaces`, {
           name: side.ws,
           slug: side.ws,
+          defaultHostApp: true,
         })
       ).statusCode
     ).toBe(201);

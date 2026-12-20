@@ -142,6 +142,7 @@ describe('Module health (M3.2)', () => {
     expect(body.variants.stable).toEqual({
       sampleCount: 10,
       errorCount: 0,
+      mountErrorCount: 0,
       loadSuccessRate: 1,
       p50LoadMs: 550,
       p95LoadMs: 955,
@@ -151,6 +152,7 @@ describe('Module health (M3.2)', () => {
     expect(body.topErrors[0]).toEqual({
       message: 'ChunkLoadError: timeout',
       variant: 'canary',
+      phase: 'load',
       count: 3,
     });
   });
@@ -179,6 +181,7 @@ describe('Module health (M3.2)', () => {
     const stats = (n: number, errors: number) => ({
       sampleCount: n,
       errorCount: errors,
+      mountErrorCount: 0,
       loadSuccessRate: n ? (n - errors) / n : null,
       p50LoadMs: null,
       p95LoadMs: null,
@@ -212,5 +215,33 @@ describe('Module health (M3.2)', () => {
     expect(
       detail.json().hourly.reduce((sum: number, p: { errorCount: number }) => sum + p.errorCount, 0)
     ).toBe(4);
+  });
+
+  it('counts errors thrown while mounting as failures, and says which they were (G3)', async () => {
+    await app.container.systemDb.moduleHealthEvent.deleteMany({
+      where: { remoteModuleId: moduleId },
+    });
+    const mount = (error: string) => ({ ...fail('1.0.0', error), phase: 'mount' });
+    const res = await report([
+      ok('1.0.0', 100),
+      ok('1.0.0', 120),
+      mount('TypeError: cannot read properties of undefined'),
+      mount('TypeError: cannot read properties of undefined'),
+      fail('1.0.0'),
+    ]);
+    expect(res.statusCode).toBe(202);
+    expect((await report([{ ...ok('1.0.0', 1), phase: 'render' }])).statusCode).toBe(400);
+
+    const body = (
+      await api('GET', `/api/workspaces/${ws}/modules/checkout/health?environment=production`)
+    ).json();
+    expect(body).toMatchObject({ sampleCount: 5, errorCount: 3, mountErrorCount: 2 });
+    expect(body.loadSuccessRate).toBeCloseTo(2 / 5);
+    expect(body.topErrors[0]).toEqual({
+      message: 'TypeError: cannot read properties of undefined',
+      variant: 'stable',
+      phase: 'mount',
+      count: 2,
+    });
   });
 });

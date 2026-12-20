@@ -24,7 +24,8 @@
     "transferOrg": "{from} wants to hand you the administration of {name}",
     "transferExpires": "Until {date}",
     "accept": "Accept",
-    "decline": "Decline"
+    "decline": "Decline",
+    "defaultHostApp": "Start with a default host app (staging and production)"
   },
   "WorkspaceLayout": {
     "overview": "Overview",
@@ -575,6 +576,8 @@
     "healthNone": "No load reports yet. Enable `reportHealth` in the SDK to see load success and timings here.",
     "healthSuccess": "Success",
     "healthErrors": "Errors",
+    "healthMountErrors": "{count} while mounting",
+    "healthMountTag": "mount",
     "healthSamples": "Loads",
     "trend": {
       "improving": "improving",
@@ -954,7 +957,8 @@
     "approvalsWaiting": "{count, plural, one {# approval waiting} other {# approvals waiting}}",
     "pagination": "Pages",
     "firstPage": "First page",
-    "nextPage": "Next page"
+    "nextPage": "Next page",
+    "defaultHostApp": "Start with a default host app (staging and production)"
   },
   "OrgCatalog": {
     "title": "Module catalog",

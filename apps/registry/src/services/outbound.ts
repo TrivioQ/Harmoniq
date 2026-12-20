@@ -42,6 +42,70 @@ export const isPrivateAddress = (address: string) => !isPublicAddress(address);
 const BLOCKED = 'URL resolves to a private or internal address';
 
 /**
+ * G1: internal targets the operator allows (`HARMONIQ_OUTBOUND_ALLOW`): CIDR ranges
+ * (`10.20.0.0/16`, `fd00::/8`), single addresses, hostnames (`cdn.corp.example`) and
+ * subdomain wildcards (`*.corp.example`). An allowed hostname may resolve anywhere; any
+ * other host must resolve only to public or allowed addresses.
+ */
+export interface OutboundAllowList {
+  ranges: Array<[ipaddr.IPv4 | ipaddr.IPv6, number]>;
+  hosts: string[];
+  suffixes: string[];
+}
+
+const EMPTY_ALLOW_LIST: OutboundAllowList = { ranges: [], hosts: [], suffixes: [] };
+let allowList = EMPTY_ALLOW_LIST;
+
+/** Parses allow-list entries; throws on an entry that is neither a range nor a hostname. */
+export function parseOutboundAllowList(entries: string[]): OutboundAllowList {
+  const list: OutboundAllowList = { ranges: [], hosts: [], suffixes: [] };
+  for (const raw of entries.map((e) => e.trim().toLowerCase()).filter(Boolean)) {
+    if (/^[0-9a-f:.]+\/\d+$/.test(raw)) {
+      try {
+        list.ranges.push(ipaddr.parseCIDR(raw));
+      } catch {
+        throw new Error(`Invalid range in HARMONIQ_OUTBOUND_ALLOW: "${raw}"`);
+      }
+    } else if (ipaddr.isValid(raw)) {
+      const address = ipaddr.parse(raw);
+      list.ranges.push([address, address.kind() === 'ipv4' ? 32 : 128]);
+    } else if (/^\*\.([a-z0-9-]+\.)*[a-z0-9-]+$/.test(raw)) {
+      list.suffixes.push(raw.slice(1)); // ".corp.example"
+    } else if (/^([a-z0-9-]+\.)*[a-z0-9-]+$/.test(raw)) {
+      list.hosts.push(raw);
+    } else {
+      throw new Error(`Invalid entry in HARMONIQ_OUTBOUND_ALLOW: "${raw}"`);
+    }
+  }
+  return list;
+}
+
+/** Sets the instance's allow-list (at startup, from config). */
+export function setOutboundAllowList(list: OutboundAllowList) {
+  allowList = list;
+}
+
+const isAllowedHost = (hostname: string) => {
+  const host = hostname.toLowerCase().replace(/\.$/, '');
+  return allowList.hosts.includes(host) || allowList.suffixes.some((s) => host.endsWith(s));
+};
+
+const isAllowedAddress = (address: string) => {
+  let parsed: ipaddr.IPv4 | ipaddr.IPv6;
+  try {
+    parsed = ipaddr.process(address.replace(/^\[|\]$/g, '').replace(/%.*$/, ''));
+  } catch {
+    return false;
+  }
+  return allowList.ranges.some(
+    ([range, bits]) => range.kind() === parsed.kind() && parsed.match(range, bits)
+  );
+};
+
+/** Whether connecting to `address` (resolved from `hostname`) is refused. */
+const isBlocked = (address: string) => isPrivateAddress(address) && !isAllowedAddress(address);
+
+/**
  * Checks a caller-supplied URL: HTTPS (HTTP only when allowed) and every address the
  * host resolves to public. Returns an error message, or null when the URL is allowed.
  */
@@ -59,6 +123,7 @@ export async function checkPublicUrl(
     return 'URL must use https';
   }
   const host = parsed.hostname.replace(/^\[|\]$/g, '');
+  if (isAllowedHost(host)) return null;
   let addresses: string[];
   try {
     addresses = isIP(host)
@@ -67,7 +132,7 @@ export async function checkPublicUrl(
   } catch {
     return `Cannot resolve host ${host}`;
   }
-  if (!addresses.length || addresses.some(isPrivateAddress)) return BLOCKED;
+  if (!addresses.length || addresses.some(isBlocked)) return BLOCKED;
   return null;
 }
 
@@ -85,7 +150,7 @@ export function guardedLookup(hostname: string, options: LookupOptions, callback
   dnsLookup(hostname, { ...options, all: true }, (err, addresses) => {
     if (err) return callback(err, options.all ? [] : '', undefined);
     const list = addresses as LookupAddress[];
-    if (!list.length || list.some((a) => isPrivateAddress(a.address))) {
+    if (!list.length || (!isAllowedHost(hostname) && list.some((a) => isBlocked(a.address)))) {
       const blocked: NodeJS.ErrnoException = new Error(`${BLOCKED} (${hostname})`);
       blocked.code = 'EHOSTBLOCKED';
       return callback(blocked, options.all ? [] : '', undefined);

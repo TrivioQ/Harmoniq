@@ -42,23 +42,26 @@ const entry = client.getModuleEntry('checkout');
 | `context`          | —              | Targeting attributes, e.g. `{ plan: 'beta' }`, sent as `X-Harmoniq-Context` to the registry only (≤2 KB); `setContext()` changes them    |
 | `anonymousCanary`  | `false`        | Without `userId`, give each browser a random id kept in `persist` storage so anonymous visitors take part in canaries                    |
 
-| Method                                                                                    | Returns                                                                                       |
-| ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `init()`                                                                                  | Loads the manifest and starts polling. Rejects if the first load fails; call again to retry.  |
-| `getManifest()`                                                                           | The full manifest (`schemaVersion: 2`) or `null`                                              |
-| `getModuleEntry(name)`                                                                    | `{ url, integrity, version }`, or `null` when missing or disabled                             |
-| `isModuleDisabled(name)`                                                                  | Kill switch: `{ reason }` when the module is disabled, else `null`                            |
-| `getModule(name)`                                                                         | The full module entry, including `dependencies`, `exposes`, `metadata`                        |
-| `getScriptTag(name)`                                                                      | `<script type="module" … integrity crossorigin>` with escaped attributes                      |
-| `getVariant()` / `getCohortId()`                                                          | Canary assignment: `stable` or `canary`, and the opaque cohort id (safe to send to analytics) |
-| `reportModuleLoad(name, { success, loadMs?, error? })` / `reportModuleError(name, error)` | Record a load outcome (no-op unless `reportHealth`)                                           |
-| `flushHealth()`                                                                           | Send queued reports now (also on page hide and `destroy()`)                                   |
-| `setUserId(id \| null)`                                                                   | Change the user (e.g. after sign-in) and re-fetch so their variant applies immediately        |
-| `getError()`                                                                              | Error from the last failed fetch, or `null`                                                   |
-| `on(event, fn)`                                                                           | Subscribe; returns an unsubscribe function                                                    |
-| `destroy()`                                                                               | Stop polling and remove listeners                                                             |
+| Method                                                                                    | Returns                                                                                                                              |
+| ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `init()`                                                                                  | Loads the manifest and starts polling. Rejects if the first load fails; call again to retry.                                         |
+| `getManifest()`                                                                           | The full manifest (`schemaVersion: 2`) or `null`                                                                                     |
+| `getModuleEntry(name)`                                                                    | `{ url, integrity, version }`, or `null` when missing or disabled                                                                    |
+| `isModuleDisabled(name)`                                                                  | Kill switch: `{ reason }` when the module is disabled, else `null`                                                                   |
+| `getModule(name)`                                                                         | The full module entry, including `dependencies`, `exposes`, `metadata`                                                               |
+| `getScriptTag(name)`                                                                      | `<script type="module" … integrity crossorigin>` with escaped attributes                                                             |
+| `getVariant()` / `getCohortId()`                                                          | Canary assignment: `stable` or `canary`, and the opaque cohort id (safe to send to analytics)                                        |
+| `reportModuleLoad(name, { success, loadMs?, error? })` / `reportModuleError(name, error)` | Record a load outcome (no-op unless `reportHealth`)                                                                                  |
+| `reportRenderError(name, error)`                                                          | A module that loaded but threw while mounting or rendering: a failed sample with `phase: "mount"` (alerts and canary gates count it) |
+| `flushHealth()`                                                                           | Send queued reports now (also on page hide and `destroy()`)                                                                          |
+| `setUserId(id \| null)`                                                                   | Change the user (e.g. after sign-in) and re-fetch so their variant applies immediately                                               |
+| `getError()`                                                                              | Error from the last failed fetch, or `null`                                                                                          |
+| `on(event, fn)`                                                                           | Subscribe; returns an unsubscribe function                                                                                           |
+| `destroy()`                                                                               | Stop polling and remove listeners                                                                                                    |
 
 **Events** (`EVENTS.*`): `manifestUpdate` (only when the content changes), `moduleDisabled` (`{ name, reason }`, when the kill switch turns a module off), `variantAssigned` (first assignment and changes), `manifestStale` (serving a persisted or bundled copy), `error` (each failed fetch).
+
+**Kill switches and rollbacks on CDN-first hosts**: the registry publishes the CDN copy as part of every change (and again from its job queue), so it is usually current within seconds, but the CDN then caches it for up to `max-age` (30 s by default). Hosts that need a kill switch or rollback to apply within one poll should list the registry first in `sources` (keeping the CDN copy as the fallback), or serve the published copy with a shorter CDN TTL.
 
 **Failures**: sources are tried in order. If all fail, the last manifest stays in use (stale beats broken) and polling backs off. On a cold start with every source down, `init()` uses the persisted copy, then `fallbackManifest`, and emits `manifestStale`; `getSource()` reports `network`, `persisted` or `fallback`. `init()` rejects only when none of these exist.
 
@@ -72,6 +75,8 @@ const entry = client.getModuleEntry('checkout');
 | `'systemjs'`      | `System.import()` (load SystemJS yourself); the hash is added to SystemJS's import map (`integrity`)         |
 | `'amd'`           | A RequireJS-style `require([url], …)`; AMD loaders can't check hashes (see `strictIntegrity`)                |
 | a function        | Your own loader: `(entry: { name, url, integrity, version }) => Promise<exports>`                            |
+
+When the browser refuses an `esm` module because the bundle doesn't match its hash, `loadModule()` rejects with an `IntegrityError` (`module`, `version`, `url`; message `Integrity mismatch for header@1.1.0: …`) instead of the browser's generic "Failed to fetch dynamically imported module", and that message is what health reports record. (To tell a hash mismatch from a network error, the client fetches the bundle once more, without the hash, only after such a failure.)
 
 ```ts
 const client = new HarmoniqClient({ ...options, loaderMode: 'systemjs', reportHealth: true });
@@ -198,6 +203,19 @@ https://staging.acme.com/?harmoniq-override=checkout@http://localhost:5001/remot
 ```
 
 Several: comma-separate them. Overrides can also live in `localStorage['harmoniq:overrides']` (`{"checkout":"http://localhost:5001/remoteEntry.js"}`) or the `overrides` option. Overridden modules skip integrity checks, emit `overrideActive` and log a warning; only `http(s)` URLs are accepted. Keep `allowOverrides` off in production.
+
+To let only your own dev servers be used, give origins: `allowOverrides: { origins: ['http://localhost:5173'] }`. Overrides from the query string and `localStorage` then apply only when their URL is on one of them (those set with the `overrides` option always do). An override runs any script on your page, so in production keep it off, and keep `script-src` in your Content-Security-Policy to the origins you load modules from: a URL outside it is refused by the browser even if an override names it.
+
+**Render errors** (G3): a module that loads fine and then throws while mounting is the commonest failure, and the SDK can't see it by itself. Wrap the module's UI so those errors become health samples (`phase: "mount"`, counted by alerts, canary gates and auto-rollback, shown as "while mounting" in the dashboard):
+
+```tsx
+import { RemoteErrorBoundary } from '@harmoniq/client/react';
+<RemoteErrorBoundary module="header" fallback={<p>Header unavailable</p>}>
+  <RemoteHeader />
+</RemoteErrorBoundary>;
+```
+
+In Vue call `useRenderErrorReporting('header')` in the setup of the component that renders the module; in Angular call `HarmoniqService.reportRenderError(name, error)` from your `ErrorHandler`; elsewhere `client.reportRenderError(name, error)`.
 
 For preview environments, `environmentFromQuery: 'harmoniq-env'` lets `?harmoniq-env=pr-123` select the environment (non-production hosts only).
 

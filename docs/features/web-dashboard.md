@@ -38,6 +38,20 @@ The Web Dashboard is a Next.js App Router application that provides the primary 
 
 ## Change History
 
+### 2026-12-19 — Activity feed names the actor
+
+**Type:** bugfix
+**PR / Branch:** fix/findings-phase-2
+**Refs:** AUD-07
+
+#### What changed
+
+- The overview's recent activity shows who acted (the user's email or the API key's name the audit API resolves) instead of the word "user"; system actions keep the generic label.
+
+#### Testing
+
+`auditActor.test.ts`.
+
 ### 2026-10-13 — Tenant pages through support access (Phase 9.10)
 
 **Type:** feature  

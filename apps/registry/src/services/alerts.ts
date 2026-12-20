@@ -15,7 +15,7 @@ import type { AlertCondition } from '@harmoniq/core/dist/schemas/AlertRuleSchema
 import { windowStats } from './health';
 import { ManifestMutations, MutationOutcome } from './manifestMutation';
 import { WebhookDispatcher } from './webhookDispatcher';
-import { deactivateActive, endCanary, findCanary } from './modules';
+import { deactivateForRollback, endCanary, findCanary, findPreviousGood } from './modules';
 
 type RuleWithTarget = AlertRule & {
   workspace: { id: string; slug: string };
@@ -107,7 +107,7 @@ async function autoRollback(deps: AlertDeps, rule: RuleWithTarget, value: number
   const { result } = await deps.mutations.run(target, actor, async (tx) => {
     const canary = await findCanary(tx, module.id, environment.id);
     if (canary) {
-      await endCanary(tx, module.id, environment.id);
+      await endCanary(tx, module.id, environment.id, { rolledBack: true });
       const change = { module: module.slug, version: canary.version, versionId: canary.id };
       return {
         result: { kind: 'canary_aborted', version: canary.version },
@@ -129,19 +129,10 @@ async function autoRollback(deps: AlertDeps, rule: RuleWithTarget, value: number
 
     const scope = { remoteModuleId: module.id, environmentId: environment.id, deletedAt: null };
     const current = await tx.moduleVersion.findFirst({ where: { ...scope, status: 'active' } });
-    const previous =
-      current &&
-      (await tx.moduleVersion.findFirst({
-        where: {
-          ...scope,
-          status: 'inactive',
-          activatedAt: { not: null }, // never an aborted canary
-          deployedAt: { lt: current.deployedAt },
-        },
-        orderBy: { deployedAt: 'desc' },
-      }));
+    // B3: never a version that was itself rolled back, nor a redeploy of the failing one.
+    const previous = current && (await findPreviousGood(tx, module.id, environment.id, current));
     if (!current || !previous) throw new NothingToDo('No previous version to roll back to');
-    await deactivateActive(tx, module.id, environment.id);
+    await deactivateForRollback(tx, module.id, environment.id);
     await tx.moduleVersion.update({
       where: { id: previous.id },
       data: { status: 'active', activatedAt: new Date() },
@@ -149,6 +140,7 @@ async function autoRollback(deps: AlertDeps, rule: RuleWithTarget, value: number
     const change = {
       module: module.slug,
       fromVersion: current.version,
+      fromVersionId: current.id,
       toVersion: previous.version,
       versionId: previous.id,
     };

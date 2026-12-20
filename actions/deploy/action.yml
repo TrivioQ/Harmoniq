@@ -18,6 +18,9 @@ inputs:
   module:
     description: Module slug or id
     required: true
+  host-app:
+    description: Host app of the module, when its slug exists in several host apps
+    required: false
   environment:
     description: Target environment (deploy) or destination (promote)
     required: true
@@ -90,6 +93,7 @@ runs:
         HARMONIQ_REGISTRY_URL: ${{ inputs.registry-url }}
         HARMONIQ_API_KEY: ${{ inputs.api-key }}
         HARMONIQ_WORKSPACE: ${{ inputs.workspace }}
+        HARMONIQ_HOST_APP: ${{ inputs.host-app }}
         HARMONIQ_CHANGE_TICKET: ${{ inputs.change-ticket }}
         MODULE: ${{ inputs.module }}
         ENVIRONMENT: ${{ inputs.environment }}

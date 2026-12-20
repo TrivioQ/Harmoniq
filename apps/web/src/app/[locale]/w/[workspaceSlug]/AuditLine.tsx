@@ -3,6 +3,7 @@
 
 import { getTranslations } from 'next-intl/server';
 import type { AuditEvent } from '@/lib/workspaceApi';
+import { auditActorLabel } from '@/lib/auditActor';
 
 const KNOWN = [
   'module.deploy',
@@ -59,12 +60,11 @@ export async function AuditLine({ event }: { event: AuditEvent }) {
   const t = await getTranslations('Audit');
   const m = (event.metadata ?? {}) as Record<string, string | undefined>;
   const action = KNOWN.find((a) => a === event.action);
-  const actor =
-    event.actorType === 'system'
-      ? t('systemActor')
-      : event.actorType === 'apiKey'
-        ? t('apiKeyActor')
-        : t('userActor');
+  const actor = auditActorLabel(event, {
+    system: t('systemActor'),
+    apiKey: t('apiKeyActor'),
+    user: t('userActor'),
+  });
 
   return (
     <span>

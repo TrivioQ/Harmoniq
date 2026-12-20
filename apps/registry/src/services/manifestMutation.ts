@@ -36,6 +36,16 @@ export interface MutationOutcome<T> {
 }
 
 /**
+ * Locks the environment row until the transaction ends, so manifest mutations of one
+ * environment run one after another (and each snapshot sees the previous one's result).
+ * The tenant RLS policy on "Environment" applies to every command, so this also refuses
+ * an environment of another workspace.
+ */
+export async function lockEnvironment(tx: TenantTx, environmentId: string) {
+  await tx.$queryRaw`SELECT 1 FROM "Environment" WHERE "id" = ${environmentId} FOR UPDATE`;
+}
+
+/**
  * An environment is frozen from `freezeFrom` (or as soon as the freeze is set) until
  * `freezeUntil` (or indefinitely). ENV-FRZ-04.
  */
@@ -97,6 +107,9 @@ export class ManifestMutations {
     const { workspace, environment } = target;
 
     const committed = await this.deps.withTenant(workspace.id, async (tx) => {
+      // VER-03: one mutation per environment at a time. Without the lock, parallel deploys
+      // each deactivate the old version and each insert their own, leaving several active.
+      await lockEnvironment(tx, environment.id);
       // Read inside the transaction so a concurrent freeze can't slip past (ENV-FRZ-02).
       const env = await tx.environment.findUniqueOrThrow({ where: { id: environment.id } });
       // POL-05: an organization freeze window binds every workspace; only an org admin's
@@ -193,9 +206,10 @@ export class ManifestMutations {
    * audit event.
    */
   async rebuild(target: MutationTarget, auditEventId: string): Promise<BuiltManifest> {
-    const { built, snapshotId } = await this.deps.withTenant(target.workspace.id, (tx) =>
-      this.snapshot(tx, target, auditEventId)
-    );
+    const { built, snapshotId } = await this.deps.withTenant(target.workspace.id, async (tx) => {
+      await lockEnvironment(tx, target.environment.id);
+      return this.snapshot(tx, target, auditEventId);
+    });
     await this.afterCommit(target, built, snapshotId, []);
     return built;
   }

@@ -52,6 +52,24 @@ export class ManifestPublisher {
     return own ? workspaceStorageTarget(own, this.deps.encryptionKey) : this.deps.instance();
   }
 
+  private inFlight = new Map<string, Promise<unknown>>();
+
+  /**
+   * `publish`, one at a time per environment on this replica: each run reads the state when
+   * it starts, so an older run finishing last would overwrite the CDN copy with an older
+   * manifest. (Across replicas the queued publish that follows every change converges.)
+   */
+  publishSerialized(environmentId: string): Promise<PublishResult | null> {
+    const previous = this.inFlight.get(environmentId) ?? Promise.resolve();
+    const run = previous.catch(() => undefined).then(() => this.publish(environmentId));
+    const settled = run.catch(() => undefined);
+    this.inFlight.set(environmentId, settled);
+    void settled.then(() => {
+      if (this.inFlight.get(environmentId) === settled) this.inFlight.delete(environmentId);
+    });
+    return run;
+  }
+
   /** Returns null when no storage is configured (publishing disabled for this workspace). */
   async publish(environmentId: string): Promise<PublishResult | null> {
     const { systemDb } = this.deps;

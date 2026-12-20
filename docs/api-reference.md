@@ -60,7 +60,13 @@ Keys may be restricted to specific modules (`moduleIds`). Creating keys and mana
 | 422    | `VALIDATION_ERROR`           | Bundle failed validation (`details.validation`)                                                               |
 | 402    | `PLAN_REQUIRED`              | The feature needs a higher plan (`details.feature`, `plan`, `requiredPlan`); only with plan enforcement       |
 | 423    | `LOCKED`                     | Target environment is frozen                                                                                  |
-| 429    | —                            | Rate limited (`Retry-After` header)                                                                           |
+| 429    | `RATE_LIMITED`               | Rate limited (`Retry-After` header)                                                                           |
+
+Other client errors carry the name of their status (`METHOD_NOT_ALLOWED`, `PAYLOAD_TOO_LARGE`, `UNSUPPORTED_MEDIA_TYPE`, …); an unknown route is `404 NOT_FOUND`.
+
+**Bodies**: a request with `Content-Type: application/json` and an empty body is treated as a request without a body (many HTTP clients send that on `POST` and `DELETE`). Malformed JSON and `__proto__` / `constructor` keys are refused with `400`.
+
+**Cross-origin reads**: public responses (manifests, import maps, federation manifests, schemas, `/static`, health reports from host apps) send `Cross-Origin-Resource-Policy: cross-origin`, so host apps on other origins can use them; everything else sends `same-origin`.
 
 ---
 
@@ -68,7 +74,7 @@ Keys may be restricted to specific modules (`moduleIds`). Creating keys and mana
 
 ### `GET /api/manifest/:workspaceSlug/:hostAppSlug/:env`
 
-Returns the manifest for one host app environment. No authentication. Rate limited to 600 requests/minute per workspace and client IP. A client IP with more than 120 not-found answers in a minute, across all workspaces, gets `429` with `Retry-After` until the minute ends (`HARMONIQ_MANIFEST_MISS_LIMIT`).
+Returns the manifest for one host app environment. No authentication. Rate limited to 600 requests/minute per workspace and client IP; requests with `If-None-Match` (ETag polling) have their own budget, 10 times larger (`HARMONIQ_MANIFEST_CONDITIONAL_FACTOR`). A client IP with more than 120 not-found answers in a minute, across all workspaces, gets `429` with `Retry-After` until the minute ends (`HARMONIQ_MANIFEST_MISS_LIMIT`).
 
 ```json
 {
@@ -140,7 +146,7 @@ Legacy form: resolves to the workspace's default host app, with the same caching
 
 ## Modules and versions
 
-Modules are addressed by id **or** slug (`:moduleRef`). A slug used in several host apps returns `409`; use the id.
+Modules are addressed by id, slug or `hostApp/slug` (`:moduleRef`, URL-encoded: `storefront%2Fheader`). A slug used in several host apps returns `409` with the `candidates`; name the host app in the ref or with `?hostApp=<slug>` (on every module route), or use the id.
 
 ### `POST /api/workspaces/:ws/modules/:moduleRef/deploy` — `module:deploy`
 
@@ -160,9 +166,11 @@ Modules are addressed by id **or** slug (`:moduleRef`). A slug used in several h
 
 Creates an active version in that environment (the previous one becomes inactive), writes an audit event and a manifest snapshot, refreshes caches and emits `deploy.success` + `manifest.updated` webhooks. Returns `201` with the version, `manifestEtag`, `snapshotId`, `hostApp`, `manifestUrl` (the environment's public manifest) and `changeUrl` (the dashboard's environment history at this snapshot, with the diff). Promotions return the same fields.
 
+**Version labels** name one artifact per module and environment. Re-sending the deploy of the artifact that is already active (same `version`, `url` and `integrity`, e.g. a CI retry) changes nothing and returns `200` with the version and `unchanged: true`. The same `version` with another `url` or `integrity` returns `409` (`details`: the existing version's id, URL and integrity) unless `force: true`, which deploys it and audits it as `module.deploy_forced` with `versionReused`. A dry run reports it as `validation.versionConflict`. Promotions apply the same rule in the target environment.
+
 `ephemeral: { ttlHours }` creates `environment` as a preview environment on first deploy (if the workspace allows it) and extends its expiry on later deploys; expired preview environments are deleted hourly. The response includes `previewUrl` when the host app has a template.
 
-`dryRun: true` validates without deploying and returns the bundle checks (reachable, SRI match, CORS, content type) and the projected manifest diff. With `HARMONIQ_VALIDATE_BUNDLES=1`, real deploys are validated too and rejected with `422` on failure. The registry only fetches public HTTPS URLs and never follows redirects.
+`dryRun: true` validates without deploying and returns the bundle checks (reachable, SRI match, CORS, content type) and the projected manifest diff. Real deploys are validated too in production (or with `HARMONIQ_VALIDATE_BUNDLES=1`; `0` turns it off) and rejected with `422` on failure. The registry only fetches public HTTPS URLs, plus internal ones listed in `HARMONIQ_OUTBOUND_ALLOW`, and never follows redirects.
 
 ### `POST /api/workspaces/:ws/modules/:moduleRef/rollback` — `module:deploy`
 
@@ -170,7 +178,7 @@ Creates an active version in that environment (the previous one becomes inactive
 { "environment": "production", "previous": true }
 ```
 
-Exactly one of `previous: true`, `version: "1.2.2"` or `versionId`. `previous` is the most recent earlier version that was active once (never an aborted canary). Emits `rollback.executed`. A running canary is left alone.
+Exactly one of `previous: true`, `version: "1.2.2"` or `versionId`. `previous` is the most recent earlier version that was active once (never an aborted canary), was not itself taken out by a rollback, and is not the same artifact as the current one; alert auto-rollbacks pick their target the same way. The version a rollback replaces is marked rolled back. Naming a rolled-back version with `version` or `versionId` is allowed: it counts as good again, and the response carries a `warnings` entry. Emits `rollback.executed`. A running canary is left alone.
 
 ### Canary releases — `module:deploy`
 
@@ -247,7 +255,7 @@ All changes to a frozen environment return `423`. Manifest reads are never block
 
 | Endpoint                                                                      | Permission                | Description                                                                                                                                                                                                                                                                                                                                                                         |
 | ----------------------------------------------------------------------------- | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `POST /api/workspaces`                                                        | signed-in user            | `{ name, slug }`; creator becomes owner; creates host app `default` with `staging` + `production`. The instance's creation policy applies (TLC-08: `403` when you may not create workspaces)                                                                                                                                                                                        |
+| `POST /api/workspaces`                                                        | signed-in user            | `{ name, slug, defaultHostApp? }`; creator becomes owner. The workspace starts without host apps (the first one you create becomes the default); `defaultHostApp: true` also creates host app `default` with `staging` + `production`. The instance's creation policy applies (TLC-08: `403` when you may not create workspaces)                                                    |
 | `GET /api/workspaces/:ws`                                                     | read                      | Workspace, your role, host apps and environments (with freeze state); `supportAccess`: instance admins with read-only support access now (INST-20)                                                                                                                                                                                                                                  |
 | `DELETE /api/workspaces/:ws?confirm=<ws>`                                     | owner                     | TLC-01/02: deletes the workspace. Every call then answers `410 WORKSPACE_DELETED` (manifests `410 Gone`, published copies removed); owners and org admins can restore it until `purgeAfter` (`HARMONIQ_TENANT_RESTORE_DAYS`, default 30; `0` purges at once), then it is purged with its stored bundles. Its audit log stays (AUD-05)                                               |
 | `POST /api/workspaces/:ws/restore`                                            | owner, org admin          | TLC-02: undoes a deletion; manifests are rebuilt and republished (shared modules stay unshared)                                                                                                                                                                                                                                                                                     |
@@ -343,17 +351,26 @@ Load outcomes from host apps (the SDK sends these when `reportHealth` is on). JS
 {
   "events": [
     { "module": "checkout", "version": "1.2.3", "success": true, "loadMs": 142 },
-    { "module": "checkout", "version": "1.3.0", "success": false, "error": "ChunkLoadError: …" }
+    { "module": "checkout", "version": "1.3.0", "success": false, "error": "ChunkLoadError: …" },
+    {
+      "module": "checkout",
+      "version": "1.3.0",
+      "success": false,
+      "error": "TypeError: …",
+      "phase": "mount"
+    }
   ],
   "client": "harmoniq-js/1.0.0"
 }
 ```
 
+`phase` is `load` (default) or `mount`: the module loaded but threw while mounting or rendering (`reportRenderError` in the SDK). Both count as failures.
+
 Returns `202 { accepted, rejected }`. Only modules and versions that are live (active or canary) in the environment are stored; the registry sets `variant` from the version. Unknown environment → `404`.
 
 ### `GET /api/workspaces/:ws/modules/:moduleRef/health?environment=` — read
 
-HLT-02/03: the last 5 minutes. `loadSuccessRate` (0–1), `p50LoadMs`, `p95LoadMs` (successful loads), `errorCount`, `sampleCount` and `trend` (`improving`, `degrading`, `steady` or `insufficient_data`, against the previous 5 minutes), plus `variants.stable` / `variants.canary` with the same fields, `topErrors` and `hourly` (last 24 hours).
+HLT-02/03: the last 5 minutes. `loadSuccessRate` (0–1), `p50LoadMs`, `p95LoadMs` (successful loads), `errorCount` (of which `mountErrorCount` while mounting), `sampleCount` and `trend` (`improving`, `degrading`, `steady` or `insufficient_data`, against the previous 5 minutes), plus `variants.stable` / `variants.canary` with the same fields, `topErrors` (message, variant, `phase`, count) and `hourly` (last 24 hours).
 
 ### `GET /api/workspaces/:ws/health?hours=24` — read
 
@@ -415,7 +432,7 @@ M4.7, ORG-01..04, 08..15. An organization groups workspaces. **Org admins** mana
 | `POST /api/orgs/:org/members`                                                      | org admin          | `{ email, role: org_admin \| org_member }`; unknown emails get an account their first sign-in links to                                                                                                                                                                                                                                                                                                                  |
 | `PATCH /api/orgs/:org/members/:id`                                                 | org admin          | `{ role }`; the last `org_admin` can't be demoted (`409`)                                                                                                                                                                                                                                                                                                                                                               |
 | `DELETE /api/orgs/:org/members/:id?keepKeys=`                                      | org admin          | PPL-04: removes them from the organization **and its workspaces**, revokes the API keys and org keys they created there (unless `keepKeys=true`) and ends their sessions from the organization's SSO. Each workspace's last owner is kept. `200 { workspacesLeft, keptAsLastOwner, apiKeysRevoked, orgKeysRevoked, ssoSessionsEnded }`; the last `org_admin` can't be removed (`409`)                                   |
-| `POST /api/orgs/:org/workspaces`                                                   | org admin          | `{ name, slug, owners?: [email] }`: creates a workspace in the org (you become its owner). `owners` are invited as owners (TLC-05); with an org key with the `admin` scope for all workspaces, that is how the workspace gets owners, and until one joins org admins act as its owners                                                                                                                                  |
+| `POST /api/orgs/:org/workspaces`                                                   | org admin          | `{ name, slug, owners?: [email], defaultHostApp? }`: creates a workspace in the org (you become its owner); `defaultHostApp: true` also creates the `default` host app. `owners` are invited as owners (TLC-05); with an org key with the `admin` scope for all workspaces, that is how the workspace gets owners, and until one joins org admins act as its owners                                                     |
 | `POST /api/orgs/:org/workspaces/:ws/attach`                                        | org admin, owner   | Moves a standalone workspace you own into the org (`409` if it belongs to another one)                                                                                                                                                                                                                                                                                                                                  |
 | `DELETE /api/orgs/:org/workspaces/:ws`                                             | org admin          | Detaches it (standalone again; its modules stop being shared). With `?delete=true&confirm=<ws>`: deletes the workspace, restorable until `purgeAfter` (TLC-02)                                                                                                                                                                                                                                                          |
 | `GET /api/orgs/:org/audit/export?format=csv\|jsonl`                                | org admin, auditor | Every matching event (same filters as the audit log, merged newest first, with a `workspace` column) as a download; recorded as `org.audit_export`                                                                                                                                                                                                                                                                      |

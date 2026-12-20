@@ -8,6 +8,7 @@ import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
 import Redis from 'ioredis';
+import { Prisma } from '@prisma/client';
 import containerPlugin from './plugins/container';
 import { startHeartbeat } from './services/operations';
 import authenticatePlugin from './plugins/authenticate';
@@ -53,6 +54,35 @@ declare module 'fastify' {
   interface FastifyInstance {
     config: Config;
   }
+}
+
+/** Error codes for client errors that are not an AppError (Fastify's own, rate limits). */
+const CLIENT_ERROR_CODES: Record<number, string> = {
+  400: 'BAD_REQUEST',
+  401: 'UNAUTHORIZED',
+  403: 'FORBIDDEN',
+  404: 'NOT_FOUND',
+  405: 'METHOD_NOT_ALLOWED',
+  406: 'NOT_ACCEPTABLE',
+  409: 'CONFLICT',
+  413: 'PAYLOAD_TOO_LARGE',
+  415: 'UNSUPPORTED_MEDIA_TYPE',
+  429: 'RATE_LIMITED',
+};
+
+/**
+ * Responses any origin may read: manifests and their formats, schemas, static objects,
+ * liveness and docs (GET/HEAD), and health reports from host apps (POST, HLT-01). Used for
+ * CORS (`*` without credentials) and Cross-Origin-Resource-Policy.
+ */
+export function isPublicRoute(method: string, url: string): boolean {
+  return (
+    ((method === 'GET' || method === 'HEAD') &&
+      /^\/(api\/manifest|api\/importmap|api\/federation-manifest|api\/schema|static|health|ready|docs)(\/|$|\?)/.test(
+        url
+      )) ||
+    (method === 'POST' && /^\/api\/health\//.test(url))
+  );
 }
 
 export async function buildApp() {
@@ -116,6 +146,17 @@ export async function buildApp() {
         },
       });
     }
+    // A unique constraint caught a race the code didn't (e.g. VER-03's one-active-version
+    // index): the request lost to a concurrent one and can be retried.
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+      request.log.warn({ err }, 'Unique constraint violation');
+      return reply.code(409).send({
+        error: {
+          code: 'CONFLICT',
+          message: 'A concurrent change conflicted with this request; retry it',
+        },
+      });
+    }
     // Structural check: core and the registry may resolve different copies of zod.
     if (err instanceof ZodError || (err.name === 'ZodError' && 'flatten' in err)) {
       return reply.code(400).send({
@@ -128,14 +169,31 @@ export async function buildApp() {
     }
     const status = err.statusCode ?? 500;
     if (status < 500) {
-      return reply
-        .code(status)
-        .send({ error: { code: err.code ?? 'BAD_REQUEST', message: err.message } });
+      // Fastify's own errors carry internal codes (FST_ERR_…); clients get the status's name.
+      return reply.code(status).send({
+        error: { code: CLIENT_ERROR_CODES[status] ?? 'BAD_REQUEST', message: err.message },
+      });
     }
     request.log.error(err);
     return reply
       .code(500)
       .send({ error: { code: 'INTERNAL_ERROR', message: 'Internal server error' } });
+  });
+
+  app.setNotFoundHandler((request, reply) =>
+    reply.code(404).send({
+      error: { code: 'NOT_FOUND', message: `Route ${request.method} ${request.url} not found` },
+    })
+  );
+
+  // An empty body sent as application/json (many HTTP clients do this on POST/DELETE) is
+  // treated as no body, instead of Fastify's FST_ERR_CTP_EMPTY_JSON_BODY. Everything else
+  // goes through Fastify's own parser, prototype-poisoning checks included.
+  const defaultJson = app.getDefaultJsonParser('error', 'error');
+  app.removeContentTypeParser('application/json');
+  app.addContentTypeParser('application/json', { parseAs: 'string' }, (request, body, done) => {
+    if (typeof body === 'string' && body.trim() === '') return done(null, undefined);
+    return defaultJson(request, body as string, done);
   });
 
   // Register security plugins
@@ -150,19 +208,24 @@ export async function buildApp() {
         upgradeInsecureRequests: [],
       },
     },
+    // Set per route below: public responses are read by host apps on other origins.
+    crossOriginResourcePolicy: false,
+  });
+  // Health beacons and manifests are cross-origin by design; with helmet's default
+  // `same-origin`, browsers logged ERR_BLOCKED_BY_RESPONSE.NotSameOrigin on every flush
+  // and a stricter policy could drop the reports. Everything else stays same-origin.
+  app.addHook('onSend', async (request, reply) => {
+    reply.header(
+      'Cross-Origin-Resource-Policy',
+      isPublicRoute(request.method, request.url) ? 'cross-origin' : 'same-origin'
+    );
   });
   // Public reads (manifests are fetched by host apps on any origin) allow `*` without
   // credentials. Everything else — writes, admin, workspace APIs — only the dashboard.
   await app.register(cors, {
     delegator: (req, callback) => {
       const method = (req.headers['access-control-request-method'] as string) || req.method;
-      const isPublic =
-        ((method === 'GET' || method === 'HEAD') &&
-          /^\/(api\/manifest|api\/importmap|api\/federation-manifest|api\/schema|static|health|ready|docs)(\/|$|\?)/.test(
-            req.url ?? ''
-          )) ||
-        // Health reports from host apps (HLT-01).
-        (method === 'POST' && /^\/api\/health\//.test(req.url ?? ''));
+      const isPublic = isPublicRoute(method, req.url ?? '');
       callback(
         null,
         isPublic
@@ -237,6 +300,11 @@ export async function buildApp() {
     timeWindow: '1 minute',
     ...(rateLimitRedis && { redis: rateLimitRedis, nameSpace: 'harmoniq:rl:' }),
     global: false, // Applied per route: writes (above), manifests, sign-in.
+    // Thrown, so it goes through the error handler, which keeps the code for a 429.
+    errorResponseBuilder: (_request, context) => ({
+      statusCode: context.statusCode,
+      message: `Rate limit exceeded; retry in ${context.after}`,
+    }),
   });
 
   await app.register(swagger, {

@@ -15,6 +15,28 @@ The Registry Core implements the Fastify-based backend application responsible f
 
 ## Change History
 
+### 2026-12-19 — One active version under concurrency; honest rollbacks; label reuse; host-qualified modules; UTC sessions
+
+**Type:** bugfix
+**PR / Branch:** fix/findings-phase-1
+**Refs:** VER-03, VER-04, CAN-01, ALT-03; enterprise-shop evaluation B1, B3, B4, B5, B6
+
+#### What changed
+
+- **B1 (VER-03)**: every manifest mutation locks its environment row (`SELECT … FOR UPDATE` in `ManifestMutations`), so changes to one environment run one at a time. Migration `20261219100000_one_active_version` sets surplus active/canary rows inactive, then adds partial unique indexes (one `active`, one `canary` per module + environment). A unique violation that slips through answers `409 CONFLICT` instead of `500`.
+- **B3 (VER-04)**: `ModuleVersion.rolledBackAt` marks the version a rollback, auto-rollback or canary abort took out (backfilled from past manual rollbacks). "Previous" (manual and alert auto-rollback, one helper `findPreviousGood`) skips rolled-back versions and the current artifact. Naming a rolled-back version explicitly still works, clears the mark and returns a warning.
+- **B5**: a version label names one artifact per module + environment. The same label with another URL or integrity is `409` unless `force` (audited as `module.deploy_forced` with `versionReused`); dry runs report `versionConflict`; promotions apply the same rule. Re-sending the deploy of the active artifact returns `200` with `unchanged: true`.
+- **B6**: modules are addressed by id, slug or `hostApp/slug`, and every module route takes `?hostApp=`; the org module-sharing route no longer picks an arbitrary module for an ambiguous slug.
+- **B4**: database sessions run in UTC (`options=-c TimeZone=UTC` on both connection URLs unless they set a zone), so `now()` defaults agree with the UTC times Prisma compares; on a non-UTC Postgres, health and alert windows saw no samples.
+
+#### Why
+
+The enterprise-shop evaluation found several active versions after parallel deploys (11 of 12 rounds), an auto-rollback back onto a build that had been rolled back, reusable version labels, CI unable to address a slug present in two host apps, and silent health-window failures on non-UTC databases.
+
+#### Testing
+
+`versionIntegrity.test.ts` (5 parallel deploys × 4 rounds; the database refuses a second active version; manual and auto-rollback scenarios; label reuse, force and retries; host-qualified refs, kill switch by `?hostApp=`), `packages/db` `utcSession.test.ts`. Migration cleanup checked against seeded duplicates. enterprise-shop s14/s19/s20 pass.
+
 ### 2026-10-10 — SSRF guard rewrite; API key revocation applies at once
 
 **Type:** security

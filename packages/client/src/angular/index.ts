@@ -43,6 +43,14 @@ export class HarmoniqService implements OnDestroy {
     return this.client;
   }
 
+  /**
+   * G3: report an error a remote module threw while mounting or rendering (e.g. from your
+   * `ErrorHandler`, or a `try`/`catch` around its mount call). Counted like a failed load.
+   */
+  reportRenderError(moduleName: string, error: unknown) {
+    this.client.reportRenderError(moduleName, error);
+  }
+
   getModule(moduleName: string): Observable<ModuleState> {
     return combineLatest([this.manifestSubject, this.errorSubject]).pipe(
       map(([manifest, error]) => {

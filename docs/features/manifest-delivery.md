@@ -43,6 +43,41 @@ None.
 
 ## Change History
 
+### 2026-12-19 — Separate budget for ETag polling
+
+**Type:** feature
+**PR / Branch:** fix/findings-phase-3
+**Refs:** RL-01, RL-02, RL-04; enterprise-shop evaluation G11
+
+#### What changed
+
+- Manifest requests with `If-None-Match` (the SDK's polling, answered `304` from cache) are limited on their own key, `HARMONIQ_MANIFEST_CONDITIONAL_FACTOR` (default 10) times the plan's limit per workspace and IP. Users behind one corporate egress IP no longer exhaust the budget by polling. Unconditional requests keep the plan's limit.
+
+#### Testing
+
+`manifestLimits.test.ts`.
+
+### 2026-12-19 — Published copy within the request; faster publish queue; CORP for public responses
+
+**Type:** performance
+**PR / Branch:** fix/findings-phase-1, fix/findings-phase-2
+**Refs:** M2.1, HLT-01; enterprise-shop evaluation B2
+
+#### What changed
+
+- **B2**: a change publishes its environment's CDN copy inside the request (bounded at 3 s), then queues the usual `manifest.publish` job, which retries failures and corrects an out-of-order write from another replica. Publishes of one environment are serialized per replica.
+- The `manifest.publish` worker takes batches of 10, polls every 0.5 s, keeps fetching while batches are full, runs `HARMONIQ_PUBLISH_CONCURRENCY` workers per replica (default 4) and settles each job on its own (pg-boss defaults handled one job per 2-second poll).
+- Public responses (manifests, import maps, federation manifests, schemas, `/static`, health ingest) send `Cross-Origin-Resource-Policy: cross-origin`; helmet's global `same-origin` made browsers log `ERR_BLOCKED_BY_RESPONSE.NotSameOrigin` on every health flush.
+- Docs: hosts that need instant kill switches list the registry first in `sources`, or use a short CDN TTL.
+
+#### Why
+
+30 tenants deploying at once took 75–180 s to reach the CDN copy, so rollbacks and kill switches reached CDN-first hosts minutes late.
+
+#### Testing
+
+`jobs/publish.test.ts` (worker options, per-job failures, per-environment ordering), `httpHygiene.test.ts` (CORP). enterprise-shop s21: CDN copy current for 30 simultaneous publishes in 0.2 s.
+
 ### 2026-10-10 — Manifest endpoint robustness
 
 **Type:** bug fix, performance, security

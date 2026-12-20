@@ -48,7 +48,11 @@ export async function createOrgWorkspaceAction(
   return run(
     () =>
       authedFetch(org(orgSlug, '/workspaces'), {
-        body: { name: field(form, 'name'), slug: field(form, 'slug') },
+        body: {
+          name: field(form, 'name'),
+          slug: field(form, 'slug'),
+          defaultHostApp: form.get('defaultHostApp') === 'on',
+        },
       }),
     (t) => ({ status: 'success', message: t('workspaceCreated') })
   );

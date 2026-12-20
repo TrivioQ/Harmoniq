@@ -21,8 +21,9 @@ registry:
   replicaCount: 2
   port: 4000
   # INST-25: serve /metrics on this port only (inside the cluster; the ingress routes the
-  # API port). Empty: /metrics on the API port. For a scrape token, add
-  # HARMONIQ_METRICS_TOKEN to a Secret and reference it with extraEnvFrom.
+  # API port). Empty: /metrics on the API port, which answers 403 unless a scrape token is
+  # set (HARMONIQ_METRICS_TOKEN in a Secret, referenced with extraEnvFrom) or
+  # env.HARMONIQ_METRICS_PUBLIC is "1".
   metricsPort: ""
   resources:
     requests: { cpu: 100m, memory: 256Mi }
