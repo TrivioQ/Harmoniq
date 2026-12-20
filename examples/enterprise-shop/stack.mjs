@@ -1,3 +1,6 @@
+// Copyright The Harmoniq Authors
+// SPDX-License-Identifier: Apache-2.0
+
 // Starts a throwaway Harmoniq stack for this example: embedded Postgres + the registry
 // (built output), on ports that do not collide with the repo defaults.
 //   node stack.mjs            (Ctrl+C stops it)   PG_PORT=54331 REGISTRY_PORT=4100

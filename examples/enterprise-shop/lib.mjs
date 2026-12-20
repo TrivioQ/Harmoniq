@@ -1,3 +1,6 @@
+// Copyright The Harmoniq Authors
+// SPDX-License-Identifier: Apache-2.0
+
 // Shared helpers for the end-to-end scenarios.
 export const REGISTRY = (process.env.REGISTRY_URL ?? 'http://localhost:4100').replace(/\/$/, '');
 export const CDN_PORT = Number(process.env.CDN_PORT ?? 5090);

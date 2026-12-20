@@ -1,3 +1,6 @@
+// Copyright The Harmoniq Authors
+// SPDX-License-Identifier: Apache-2.0
+
 // CDN stand-in on :5090.  /  → host/   /<module>/<version>/index.js → cdn/…   /sdk/* → @harmoniq/client build
 // /manifests/* → registry's published manifests (last good copy kept if the registry is down)
 import { createServer } from 'node:http';

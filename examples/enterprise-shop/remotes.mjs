@@ -1,3 +1,6 @@
+// Copyright The Harmoniq Authors
+// SPDX-License-Identifier: Apache-2.0
+
 // "Builds" the micro frontends of the demo shop. Each release is a tiny ES module written to
 // cdn/<module>/<version>/index.js (immutable, like a real CDN path) with its SRI hash.
 // Teams normally use their own bundler (Vite, webpack…); the point here is the delivery.

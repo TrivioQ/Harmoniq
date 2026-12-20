@@ -1,3 +1,6 @@
+// Copyright The Harmoniq Authors
+// SPDX-License-Identifier: Apache-2.0
+
 // End-to-end evaluation of Harmoniq with a multi-micro-frontend shop.
 //   node stack.mjs &   (registry on :4100)      node e2e.mjs [--only s3,s4]
 // Writes results.json (every check + every observation). Exit code 1 if a check failed.

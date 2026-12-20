@@ -1,3 +1,6 @@
+// Copyright The Harmoniq Authors
+// SPDX-License-Identifier: Apache-2.0
+
 // The host shell. It knows slot names only: no remote URL, no version. Everything comes from Harmoniq.
 import { HarmoniqClient, EVENTS } from '/sdk/index.mjs';
 
