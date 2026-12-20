@@ -1,0 +1,13 @@
+{
+  "name": "@harmoniq-example/enterprise-shop",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "stack": "node stack.mjs",
+    "cdn": "node serve.mjs",
+    "e2e": "node e2e.mjs"
+  },
+  "devDependencies": {
+    "puppeteer-core": "^24.0.0"
+  }
+}

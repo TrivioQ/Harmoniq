@@ -140,7 +140,7 @@ Legacy form: resolves to the workspace's default host app, with the same caching
 
 ## Modules and versions
 
-Modules are addressed by id **or** slug (`:moduleRef`). A slug used in several host apps returns `409`; use the id.
+Modules are addressed by id, slug or `hostApp/slug` (`:moduleRef`, URL-encoded: `storefront%2Fheader`). A slug used in several host apps returns `409` with the `candidates`; name the host app in the ref or with `?hostApp=<slug>` (on every module route), or use the id.
 
 ### `POST /api/workspaces/:ws/modules/:moduleRef/deploy` — `module:deploy`
 
@@ -160,6 +160,8 @@ Modules are addressed by id **or** slug (`:moduleRef`). A slug used in several h
 
 Creates an active version in that environment (the previous one becomes inactive), writes an audit event and a manifest snapshot, refreshes caches and emits `deploy.success` + `manifest.updated` webhooks. Returns `201` with the version, `manifestEtag`, `snapshotId`, `hostApp`, `manifestUrl` (the environment's public manifest) and `changeUrl` (the dashboard's environment history at this snapshot, with the diff). Promotions return the same fields.
 
+**Version labels** name one artifact per module and environment. Re-sending the deploy of the artifact that is already active (same `version`, `url` and `integrity`, e.g. a CI retry) changes nothing and returns `200` with the version and `unchanged: true`. The same `version` with another `url` or `integrity` returns `409` (`details`: the existing version's id, URL and integrity) unless `force: true`, which deploys it and audits it as `module.deploy_forced` with `versionReused`. A dry run reports it as `validation.versionConflict`. Promotions apply the same rule in the target environment.
+
 `ephemeral: { ttlHours }` creates `environment` as a preview environment on first deploy (if the workspace allows it) and extends its expiry on later deploys; expired preview environments are deleted hourly. The response includes `previewUrl` when the host app has a template.
 
 `dryRun: true` validates without deploying and returns the bundle checks (reachable, SRI match, CORS, content type) and the projected manifest diff. With `HARMONIQ_VALIDATE_BUNDLES=1`, real deploys are validated too and rejected with `422` on failure. The registry only fetches public HTTPS URLs and never follows redirects.
@@ -170,7 +172,7 @@ Creates an active version in that environment (the previous one becomes inactive
 { "environment": "production", "previous": true }
 ```
 
-Exactly one of `previous: true`, `version: "1.2.2"` or `versionId`. `previous` is the most recent earlier version that was active once (never an aborted canary). Emits `rollback.executed`. A running canary is left alone.
+Exactly one of `previous: true`, `version: "1.2.2"` or `versionId`. `previous` is the most recent earlier version that was active once (never an aborted canary), was not itself taken out by a rollback, and is not the same artifact as the current one; alert auto-rollbacks pick their target the same way. The version a rollback replaces is marked rolled back. Naming a rolled-back version with `version` or `versionId` is allowed: it counts as good again, and the response carries a `warnings` entry. Emits `rollback.executed`. A running canary is left alone.
 
 ### Canary releases — `module:deploy`
 

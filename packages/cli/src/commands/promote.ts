@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { Command } from 'commander';
-import { authedClient, requireWorkspace, resolveContext } from '../lib/context';
+import { authedClient, requireWorkspace, resolveContext, moduleRef } from '../lib/context';
 import { emit, enc } from '../lib/output';
 import { settleApproval } from '../lib/approval';
 import { AT_OPTION, scheduleIfRequested } from '../lib/schedule';
@@ -25,14 +25,14 @@ export const promoteCommand = new Command('promote')
       ...(opts.versionId && { versionId: opts.versionId }),
       ...(opts.force && { force: true }),
     };
-    const op = { type: 'promote', module: opts.module, request };
+    const op = { type: 'promote', module: moduleRef(ctx, opts.module), request };
     if (await scheduleIfRequested(ctx, workspace, opts.at, op)) return;
     const result = await settleApproval(
       ctx,
       workspace,
       await withGateReport(() =>
         authedClient(ctx).post<{ version: string }>(
-          `/api/workspaces/${enc(workspace)}/modules/${enc(opts.module)}/promote`,
+          `/api/workspaces/${enc(workspace)}/modules/${enc(moduleRef(ctx, opts.module))}/promote`,
           request
         )
       )

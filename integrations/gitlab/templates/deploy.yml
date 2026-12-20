@@ -22,6 +22,9 @@ spec:
       description: Workspace slug
     module:
       description: Module slug or id
+    host-app:
+      description: Host app of the module, when its slug exists in several host apps
+      default: ''
     environment:
       description: Target environment (deploy) or destination (promote)
     version:
@@ -70,6 +73,7 @@ $[[ inputs.job-name ]]:
   variables:
     HARMONIQ_REGISTRY_URL: '$[[ inputs.registry-url ]]'
     HARMONIQ_WORKSPACE: '$[[ inputs.workspace ]]'
+    HARMONIQ_HOST_APP: '$[[ inputs.host-app ]]'
     HARMONIQ_CHANGE_TICKET: '$[[ inputs.change-ticket ]]'
     HQ_API_KEY: '$[[ inputs.api-key ]]'
     HQ_MODULE: '$[[ inputs.module ]]'

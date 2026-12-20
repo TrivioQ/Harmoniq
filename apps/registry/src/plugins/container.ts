@@ -82,6 +82,10 @@ declare module 'fastify' {
   }
 }
 
+/** B2: how long a request waits for its inline manifest publish before leaving it to the queue. */
+const INLINE_PUBLISH_MS = 3000;
+const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms).unref());
+
 const containerPlugin: FastifyPluginAsync = async (fastify, _options) => {
   const logger = new PinoLogger({ service: 'registry' });
   // Matches the save-time check in routes/workspaces.ts: production endpoints are public.
@@ -163,16 +167,25 @@ const containerPlugin: FastifyPluginAsync = async (fastify, _options) => {
   // per environment — it reads the latest state when it runs, so bursts collapse — while
   // a change made during a running publish still queues a new one. (No singletonSeconds:
   // that would drop the second publish of a burst and leave the CDN copy stale.)
-  const enqueuePublish = async (environmentId: string) => {
+  //
+  // B2: with `inline`, the change is also published within the request (bounded by
+  // INLINE_PUBLISH_MS), so a rollback or kill switch reaches the CDN copy at once instead of
+  // after the queue. The queued publish still follows: it retries a failed or slow inline
+  // publish and, reading the latest state, corrects an out-of-order write from another replica.
+  const enqueuePublish = async (environmentId: string, opts: { inline?: boolean } = {}) => {
     const environment = { id: environmentId };
     if (boss) {
+      if (opts.inline) {
+        const inline = publisher.publishSerialized(environment.id).catch(() => undefined); // recorded on the environment
+        await Promise.race([inline, delay(INLINE_PUBLISH_MS)]);
+      }
       await boss.send(
         'manifest.publish',
         { environmentId: environment.id },
         { singletonKey: environment.id, retryLimit: 5, retryBackoff: true }
       );
     } else {
-      await publisher.publish(environment.id).catch(() => undefined); // recorded on the environment
+      await publisher.publishSerialized(environment.id).catch(() => undefined);
     }
   };
   orgShared = new OrgSharedModules({
@@ -184,7 +197,7 @@ const containerPlugin: FastifyPluginAsync = async (fastify, _options) => {
   });
   // Siblings in the organization see this workspace's shared modules (ORG-11).
   const onCommitted = async (target: MutationTarget) => {
-    await enqueuePublish(target.environment.id);
+    await enqueuePublish(target.environment.id, { inline: true });
     await orgShared.fanOut(target.workspace.id, target.environment.slug);
   };
 

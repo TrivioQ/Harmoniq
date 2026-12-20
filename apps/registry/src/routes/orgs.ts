@@ -35,6 +35,7 @@ import { softDeleteWorkspace } from '../services/tenantLifecycle';
 import { offboardOrgMember } from '../services/orgProvisioning';
 import { ssoProviderIds } from '../services/ssoIds';
 import { isFrozen } from '../services/manifestMutation';
+import { resolveModule } from '../services/modules';
 import {
   ExportRow,
   NEWEST_FIRST,
@@ -1633,12 +1634,10 @@ const orgRoutes: FastifyPluginAsync = async (fastify) => {
         throw new ConflictError('Only workspaces in an organization can share modules');
       }
       const shared = request.body.shared;
-      const ref = request.params.moduleRef;
+      const hostApp = (request.query as { hostApp?: string } | undefined)?.hostApp;
       const updated = await fastify.container.withTenant(workspace.id, async (tx) => {
-        const module = await tx.remoteModule.findFirst({
-          where: { workspaceId: workspace.id, OR: [{ id: ref }, { slug: ref }] },
-        });
-        if (!module) throw new NotFoundError('Module not found');
+        // B6: an ambiguous slug is refused instead of picking one of the host apps' modules.
+        const module = await resolveModule(tx, request.params.moduleRef, hostApp);
         const updated = await tx.remoteModule.update({
           where: { id: module.id },
           data: { orgShared: shared },

@@ -8,6 +8,7 @@ import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
 import Redis from 'ioredis';
+import { Prisma } from '@prisma/client';
 import containerPlugin from './plugins/container';
 import { startHeartbeat } from './services/operations';
 import authenticatePlugin from './plugins/authenticate';
@@ -113,6 +114,17 @@ export async function buildApp() {
           code: err.code,
           message: err.message,
           ...(err.metadata && { details: err.metadata }),
+        },
+      });
+    }
+    // A unique constraint caught a race the code didn't (e.g. VER-03's one-active-version
+    // index): the request lost to a concurrent one and can be retried.
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+      request.log.warn({ err }, 'Unique constraint violation');
+      return reply.code(409).send({
+        error: {
+          code: 'CONFLICT',
+          message: 'A concurrent change conflicted with this request; retry it',
         },
       });
     }

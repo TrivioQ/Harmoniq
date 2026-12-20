@@ -3,3 +3,4 @@ packages:
   - 'packages/*'
   - 'examples/vite-mf'
   - 'examples/vite-mf/*'
+  - 'examples/enterprise-shop'

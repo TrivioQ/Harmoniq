@@ -69,6 +69,7 @@ export const doctorCommand = new Command('doctor')
   .option('--host <hostApp>', 'Host app slug (default: the workspace default host app)')
   .action(async (opts, command: Command) => {
     const ctx = await resolveContext(command);
+    const host: string | undefined = opts.host ?? ctx.hostApp;
     const workspace = requireWorkspace(ctx);
     const checks: Check[] = [];
     const add = (check: Check) => checks.push(check);
@@ -94,10 +95,9 @@ export const doctorCommand = new Command('doctor')
           }>;
         }>(`/api/workspaces/${enc(workspace)}`);
         add({ name: 'API key valid for workspace', status: 'ok', detail: workspace });
-        const host =
-          ws.hostApps.find((h) => (opts.host ? h.slug === opts.host : h.isDefault)) ??
-          ws.hostApps[0];
-        published = host?.environments.find((e) => e.slug === opts.env)?.published ?? null;
+        const hostApp =
+          ws.hostApps.find((h) => (host ? h.slug === host : h.isDefault)) ?? ws.hostApps[0];
+        published = hostApp?.environments.find((e) => e.slug === opts.env)?.published ?? null;
       } catch (err) {
         add({
           name: 'API key valid for workspace',
@@ -111,8 +111,8 @@ export const doctorCommand = new Command('doctor')
 
     // 3. Manifest
     let manifest: { etag: string; modules: ManifestModule[] } | null = null;
-    const manifestPath = opts.host
-      ? `/api/manifest/${enc(workspace)}/${enc(opts.host)}/${enc(opts.env)}`
+    const manifestPath = host
+      ? `/api/manifest/${enc(workspace)}/${enc(host)}/${enc(opts.env)}`
       : `/api/manifest/${enc(workspace)}/${enc(opts.env)}`;
     try {
       manifest = await pub.get(manifestPath);

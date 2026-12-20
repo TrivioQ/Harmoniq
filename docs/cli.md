@@ -15,8 +15,11 @@ Every command resolves its settings in this order: **flag → environment variab
 | `--registry-url` | `HARMONIQ_REGISTRY_URL` | `http://localhost:4000` |
 | `--api-key`      | `HARMONIQ_API_KEY`      | —                       |
 | `--workspace`    | `HARMONIQ_WORKSPACE`    | —                       |
+| `--host-app`     | `HARMONIQ_HOST_APP`     | —                       |
 | `--profile`      | `HARMONIQ_PROFILE`      | `default`               |
 | `--json`         | —                       | off                     |
+
+`--host-app` names the host app of `--module` when that slug exists in several host apps of the workspace (the registry otherwise answers `409`); `--module storefront/header` does the same for one command. `doctor` also uses it when `--host` isn't given.
 
 API keys are created in the dashboard (workspace settings → API keys) or with `POST /api/workspaces/:ws/api-keys`. Use the `deploy:write` scope for CI.
 

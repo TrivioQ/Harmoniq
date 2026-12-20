@@ -176,7 +176,7 @@ async function failRollout(deps: RolloutDeps, canary: CanaryWithTarget, gate: Ga
       if (current?.id !== canary.id || current.currentBandIndex !== canary.currentBandIndex) {
         throw new Stale();
       }
-      await endCanary(tx, module.id, environment.id);
+      await endCanary(tx, module.id, environment.id, { rolledBack: true });
       await tx.moduleVersion.update({ where: { id: canary.id }, data: clearedRollout });
       const change = {
         module: module.slug,

@@ -12,6 +12,8 @@ export interface Context {
   registryUrl: string;
   apiKey?: string;
   workspace?: string;
+  /** B6: narrows module slugs that exist in several host apps. */
+  hostApp?: string;
   json: boolean;
   profile: string;
   /** APR-13: change ticket sent with changes that may need approval. */
@@ -26,6 +28,7 @@ export async function resolveContext(command: Command): Promise<Context> {
     registryUrl?: string;
     apiKey?: string;
     workspace?: string;
+    hostApp?: string;
     json?: boolean;
     profile?: string;
     changeTicket?: string;
@@ -43,11 +46,20 @@ export async function resolveContext(command: Command): Promise<Context> {
     ).replace(/\/$/, ''),
     apiKey: root.apiKey ?? process.env.HARMONIQ_API_KEY ?? profile?.apiKey,
     workspace: root.workspace ?? process.env.HARMONIQ_WORKSPACE ?? profile?.workspace,
+    hostApp: root.hostApp ?? process.env.HARMONIQ_HOST_APP ?? undefined,
     json: !!root.json,
     profile: profileName,
     changeTicket: root.changeTicket ?? process.env.HARMONIQ_CHANGE_TICKET,
     wait: !!root.wait,
   };
+}
+
+/**
+ * B6: the module as the registry addresses it: `hostApp/slug` with --host-app, so a slug
+ * that exists in several host apps is unambiguous. Ids and qualified refs pass through.
+ */
+export function moduleRef(ctx: Pick<Context, 'hostApp'>, module: string): string {
+  return ctx.hostApp && !module.includes('/') ? `${ctx.hostApp}/${module}` : module;
 }
 
 export function requireWorkspace(ctx: Context): string {

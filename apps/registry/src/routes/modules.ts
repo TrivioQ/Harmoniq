@@ -44,15 +44,24 @@ import { buildManifest } from '../services/manifestBuilder';
 import { diffManifests } from '@harmoniq/core/dist/manifest/diff';
 import {
   deactivateActive,
+  deactivateForRollback,
   endCanary,
   findCanary,
   findEnvironment,
+  findPreviousGood,
+  findVersionLabel,
+  versionLabelConflict,
   resolveModule,
   versionDto,
 } from '../services/modules';
 
 type ModuleParams = { workspaceSlug: string; moduleRef: string };
 
+/** B6: `?hostApp=` narrows a module slug that exists in several host apps. */
+const hostAppQuery = (request: FastifyRequest) => {
+  const value = (request.query as { hostApp?: unknown } | undefined)?.hostApp;
+  return typeof value === 'string' && value ? value : undefined;
+};
 const json = (value: unknown) => (value ?? undefined) as Prisma.InputJsonValue | undefined;
 const activeWhere = (remoteModuleId: string, environmentId: string) => ({
   remoteModuleId,
@@ -107,7 +116,7 @@ const moduleRoutes: FastifyPluginAsync = async (fastify) => {
     const workspace = request.workspace!;
     const principal = request.principal!;
     const { module, allowed } = await withTenant(workspace.id, async (tx) => {
-      const module = await resolveModule(tx, request.params.moduleRef);
+      const module = await resolveModule(tx, request.params.moduleRef, hostAppQuery(request));
       const allowed = opts.write
         ? await canWriteModule(tx, principal, request.workspaceRole, module.id)
         : canAccessModule(principal, module.id);
@@ -621,7 +630,8 @@ const moduleRoutes: FastifyPluginAsync = async (fastify) => {
             dependencies: body.dependencies,
             exposes: body.exposes,
           });
-          return { diff: diffManifests(current.manifest, next), gate };
+          const label = await findVersionLabel(tx, module.id, env.id, body);
+          return { diff: diffManifests(current.manifest, next), gate, label };
         });
         return {
           dryRun: true,
@@ -630,6 +640,13 @@ const moduleRoutes: FastifyPluginAsync = async (fastify) => {
             dependencyConflicts: projected.gate.dependencyConflicts,
             removedExposes: projected.gate.removedExposes,
             blockedByGate: projected.gate.blocking,
+            ...(projected.label.conflict && {
+              versionConflict: {
+                versionId: projected.label.conflict.id,
+                url: projected.label.conflict.url,
+                integrity: projected.label.conflict.integrity,
+              },
+            }),
           },
           frozen: isFrozen(env),
           projectedDiff: projected.diff,
@@ -638,6 +655,17 @@ const moduleRoutes: FastifyPluginAsync = async (fastify) => {
 
       if (validation && !isValidBundle(validation)) {
         throw new ValidationError('Bundle failed validation', { validation });
+      }
+
+      // B5: a retried deploy of the artifact that is already active changes nothing; the
+      // same label with another artifact is refused unless forced. (Checked again under the
+      // environment lock below.)
+      const label = await withTenant(workspace.id, (tx) =>
+        findVersionLabel(tx, module.id, env.id, body)
+      );
+      if (label.conflict && !body.force) throw versionLabelConflict(body.version, label.conflict);
+      if (label.active && !body.canary && !label.conflict) {
+        return reply.code(200).send({ ...versionDto(label.active, env.slug), unchanged: true });
       }
 
       // USG-02: measured by validation when it ran, else as the uploader reported it.
@@ -679,6 +707,8 @@ const moduleRoutes: FastifyPluginAsync = async (fastify) => {
             exposes: body.exposes,
           });
           enforceGate(gate, body.force);
+          const reused = (await findVersionLabel(tx, module.id, env.id, body)).conflict;
+          if (reused && !body.force) throw versionLabelConflict(body.version, reused);
           // A canary deploy replaces the running canary; a normal deploy ends it.
           const endedCanary = await endCanary(tx, module.id, env.id);
           if (!canary) await deactivateActive(tx, module.id, env.id);
@@ -709,7 +739,7 @@ const moduleRoutes: FastifyPluginAsync = async (fastify) => {
           return {
             result: version,
             audit: {
-              action: gate.blocking ? 'module.deploy_forced' : 'module.deploy',
+              action: gate.blocking || reused ? 'module.deploy_forced' : 'module.deploy',
               resourceType: 'moduleVersion',
               resourceId: version.id,
               metadata: {
@@ -730,6 +760,13 @@ const moduleRoutes: FastifyPluginAsync = async (fastify) => {
                   dependencyConflicts: gate.dependencyConflicts,
                 }),
                 ...(gate.removedExposes.length && { removedExposes: gate.removedExposes }),
+                ...(reused && {
+                  versionReused: {
+                    versionId: reused.id,
+                    url: reused.url,
+                    integrity: reused.integrity,
+                  },
+                }),
                 ...(byob && { storageProvider: byob.provider, storageRegion: byob.region }),
               },
             },
@@ -809,6 +846,7 @@ const moduleRoutes: FastifyPluginAsync = async (fastify) => {
       });
       if (pending) return reply.code(202).send(pending);
 
+      const warnings: string[] = [];
       const { result, manifest, snapshotId } = await mutations.run(
         targetFor(request, module, env),
         actor(request),
@@ -825,17 +863,8 @@ const moduleRoutes: FastifyPluginAsync = async (fastify) => {
                   where: { ...scope, version: body.version, status: { not: 'canary' } },
                   orderBy: { deployedAt: 'desc' },
                 })
-              : // "previous": the most recent other version deployed before the current one.
-                // Only versions that were active once: never an aborted canary.
-                await tx.moduleVersion.findFirst({
-                  where: {
-                    ...scope,
-                    status: 'inactive',
-                    activatedAt: { not: null },
-                    ...(current && { deployedAt: { lt: current.deployedAt } }),
-                  },
-                  orderBy: { deployedAt: 'desc' },
-                });
+              : // "previous": the last good version before the current one (B3).
+                await findPreviousGood(tx, module.id, env.id, current);
 
           if (!target) throw new NotFoundError('No version to roll back to in this environment');
           if (target.status === 'active')
@@ -844,11 +873,18 @@ const moduleRoutes: FastifyPluginAsync = async (fastify) => {
             throw new ConflictError('Cannot roll back to a canary version; promote it instead');
           }
 
-          await deactivateActive(tx, module.id, env.id);
+          await deactivateForRollback(tx, module.id, env.id);
+          // Naming a version that was rolled back before is the operator's call: it counts
+          // as good again (rolledBackAt cleared), with a warning in the response.
           const activated = await tx.moduleVersion.update({
             where: { id: target.id },
-            data: { status: 'active', activatedAt: new Date() },
+            data: { status: 'active', activatedAt: new Date(), rolledBackAt: null },
           });
+          if (target.rolledBackAt) {
+            warnings.push(
+              `${target.version} was rolled back on ${target.rolledBackAt.toISOString()}`
+            );
+          }
           return {
             result: activated,
             audit: {
@@ -877,7 +913,12 @@ const moduleRoutes: FastifyPluginAsync = async (fastify) => {
           };
         }
       );
-      return { ...versionDto(result, env.slug), manifestEtag: manifest.etag, snapshotId };
+      return {
+        ...versionDto(result, env.slug),
+        manifestEtag: manifest.etag,
+        snapshotId,
+        ...(warnings.length && { warnings }),
+      };
     }
   );
 
@@ -928,6 +969,9 @@ const moduleRoutes: FastifyPluginAsync = async (fastify) => {
             exposes: source.exposes as Record<string, string> | null,
           });
           enforceGate(gate, body.force);
+          // B5: the label must not already name another artifact in the target environment.
+          const reused = (await findVersionLabel(tx, module.id, to.id, source)).conflict;
+          if (reused && !body.force) throw versionLabelConflict(source.version, reused);
 
           await deactivateActive(tx, module.id, to.id);
           // The exact artifact that was tested: same URL, integrity and metadata.
@@ -970,6 +1014,14 @@ const moduleRoutes: FastifyPluginAsync = async (fastify) => {
                   forced: true,
                   dependencyConflicts: gate.dependencyConflicts,
                   removedExposes: gate.removedExposes,
+                }),
+                ...(reused && {
+                  forced: true,
+                  versionReused: {
+                    versionId: reused.id,
+                    url: reused.url,
+                    integrity: reused.integrity,
+                  },
                 }),
               },
             },
@@ -1300,7 +1352,7 @@ const moduleRoutes: FastifyPluginAsync = async (fastify) => {
         targetFor(request, module, env),
         actor(request),
         async (tx) => {
-          const canary = await endCanary(tx, module.id, env.id);
+          const canary = await endCanary(tx, module.id, env.id, { rolledBack: true });
           if (!canary) throw new NotFoundError(`No canary of "${module.slug}" in "${env.slug}"`);
           const change = {
             module: module.slug,

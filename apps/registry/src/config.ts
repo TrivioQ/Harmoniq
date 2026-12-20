@@ -56,6 +56,8 @@ const EnvSchema = z.object({
     z.coerce.number().int().min(0).max(65_535).optional()
   ),
   HARMONIQ_GC_KEEP_VERSIONS: z.coerce.number().int().min(1).default(10),
+  /** B2: manifest.publish workers per replica (each takes a batch of jobs). */
+  HARMONIQ_PUBLISH_CONCURRENCY: z.coerce.number().int().min(1).max(64).default(4),
   HARMONIQ_DOMAIN_GRACE_DAYS: z.coerce.number().int().min(0).max(365).default(30),
   HARMONIQ_AUDIT_RETENTION_DAYS: z.coerce.number().int().min(1).default(400),
   HARMONIQ_TENANT_RESTORE_DAYS: z.coerce.number().int().min(0).max(365).default(30),
@@ -138,6 +140,8 @@ export interface Config {
   metrics: { token?: string; tenantLabels: boolean; port?: number };
   /** Newest versions kept per module+environment regardless of age, so rollback always works. */
   gcKeepVersions: number;
+  /** B2: manifest.publish workers per replica. */
+  publishConcurrency: number;
   /**
    * DOM-04: days after the first start with domain verification during which unverified
    * trusted domains still work for SSO sign-in (never for discovery). 0 enforces at once.
@@ -453,6 +457,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       port: e.HARMONIQ_METRICS_PORT,
     },
     gcKeepVersions: e.HARMONIQ_GC_KEEP_VERSIONS,
+    publishConcurrency: e.HARMONIQ_PUBLISH_CONCURRENCY,
     domainGraceDays: e.HARMONIQ_DOMAIN_GRACE_DAYS,
     auditRetentionDays: e.HARMONIQ_AUDIT_RETENTION_DAYS,
     tenantRestoreDays: e.HARMONIQ_TENANT_RESTORE_DAYS,

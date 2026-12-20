@@ -1,0 +1,884 @@
+{
+  "workspace": "northwind-mxvaz2ry",
+  "checks": [
+    {
+      "section": "s1 Workspace, host apps, modules, API keys",
+      "name": "two host apps created (plus auto \"default\")",
+      "ok": true,
+      "detail": "default,admin-console,storefront"
+    },
+    {
+      "section": "s1 Workspace, host apps, modules, API keys",
+      "name": "API key issued",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "s2 Deploy v1 to staging+production, manifest delivery formats",
+      "name": "production manifest lists 5 modules @1.0.0",
+      "ok": true,
+      "detail": "{\"cart\":\"1.0.0\",\"catalog\":\"1.0.0\",\"checkout\":\"1.0.0\",\"header\":\"1.0.0\",\"recommendations\":\"1.0.0\"}"
+    },
+    {
+      "section": "s2 Deploy v1 to staging+production, manifest delivery formats",
+      "name": "ETag / 304 supported",
+      "ok": true,
+      "detail": "etag=\"sha256--1cyXoHEXlfreFob6T5W8eTJvPZXOTeh4q-e8ahxjN0\" → 304"
+    },
+    {
+      "section": "s2 Deploy v1 to staging+production, manifest delivery formats",
+      "name": "import map endpoint",
+      "ok": true,
+      "detail": "{\"imports\":{\"cart\":\"http://localhost:5090/cart/1.0.0/index.js\",\"catalog\":\"http://localhost:5090/catalog/1.0.0/index.js\","
+    },
+    {
+      "section": "s2 Deploy v1 to staging+production, manifest delivery formats",
+      "name": "import map carries SRI (integrity section)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "s2 Deploy v1 to staging+production, manifest delivery formats",
+      "name": "native federation manifest endpoint",
+      "ok": true,
+      "detail": "{\"cart\":\"http://localhost:5090/cart/1.0.0/index.js\",\"catalog\":\"http://localhost:5090/catalog/1.0.0/index.js\",\"checkout\":\"http://localhost:5090/checkout/1.0.0/in"
+    },
+    {
+      "section": "s2 Deploy v1 to staging+production, manifest delivery formats",
+      "name": "admin-console host app has its own (empty) manifest",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "s2 Deploy v1 to staging+production, manifest delivery formats",
+      "name": "unknown environment → 404",
+      "ok": true,
+      "detail": "HTTP 404"
+    },
+    {
+      "section": "s2 Deploy v1 to staging+production, manifest delivery formats",
+      "name": "manifest is public (no auth)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "s2 Deploy v1 to staging+production, manifest delivery formats",
+      "name": "manifest exposes commit metadata",
+      "ok": true,
+      "detail": "{\"deployedAt\":\"2026-12-20T03:45:11.567Z\",\"commitSha\":\"sha-cart-1.0.0\"}"
+    },
+    {
+      "section": "s2 Deploy v1 to staging+production, manifest delivery formats",
+      "name": "manifest published to storage (CDN copy)",
+      "ok": true,
+      "detail": "3830 ms after the last deploy"
+    },
+    {
+      "section": "s2 Deploy v1 to staging+production, manifest delivery formats",
+      "name": "CDN copy matches the live manifest etag",
+      "ok": true,
+      "detail": "sha256--1cyXoHEX vs sha256--1cyXoHEX"
+    },
+    {
+      "section": "s3 Host shell composes five micro frontends",
+      "name": "all five slots mounted @1.0.0",
+      "ok": true,
+      "detail": "{\"header\":\"1.0.0\",\"catalog\":\"1.0.0\",\"cart\":\"1.0.0\",\"recommendations\":\"1.0.0\",\"checkout\":\"1.0.0\"}"
+    },
+    {
+      "section": "s3 Host shell composes five micro frontends",
+      "name": "manifest source is network",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "s3 Host shell composes five micro frontends",
+      "name": "cross-MFE event bus: catalog → header + cart",
+      "ok": true,
+      "detail": "Cart (2) | Mouse, Keyboard"
+    },
+    {
+      "section": "s3 Host shell composes five micro frontends",
+      "name": "no uncaught page errors",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "s3 Host shell composes five micro frontends",
+      "name": "telemetry tags carry module versions",
+      "ok": true,
+      "detail": "{\"harmoniq.workspace\":\"northwind-mxvaz2ry\",\"harmoniq.environment\":\"production\",\"harmoniq.variant\":\"stable\",\"harmoniq.cohort\":\"stable\",\"harmoniq.manifest\":\"sha256--1cyXoHEXlfre\",\"harmoniq.source\":\"netw"
+    },
+    {
+      "section": "s4 Live deploy and rollback reach an open page (no host rebuild/reload)",
+      "name": "catalog 1.1.0 appears on the open page",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "s4 Live deploy and rollback reach an open page (no host rebuild/reload)",
+      "name": "page was not reloaded",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "s4 Live deploy and rollback reach an open page (no host rebuild/reload)",
+      "name": "rollback (previous) reaches the page",
+      "ok": true,
+      "detail": "4106 ms"
+    },
+    {
+      "section": "s4 Live deploy and rollback reach an open page (no host rebuild/reload)",
+      "name": "append-only version history",
+      "ok": true,
+      "detail": "3 entries: 1.1.0:active 1.1.0:inactive 1.0.0:inactive"
+    },
+    {
+      "section": "s4 Live deploy and rollback reach an open page (no host rebuild/reload)",
+      "name": "rollback by version string",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "s4 Live deploy and rollback reach an open page (no host rebuild/reload)",
+      "name": "host state (cart) survives remote swaps",
+      "ok": true,
+      "detail": "cart items=2"
+    },
+    {
+      "section": "s4 Live deploy and rollback reach an open page (no host rebuild/reload)",
+      "name": "header still bound to bus after catalog swap",
+      "ok": true,
+      "detail": "Cart (2)"
+    },
+    {
+      "section": "s5 Promotion staging → production (same artifact)",
+      "name": "staging runs cart 1.1.0, production still 1.0.0",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "s5 Promotion staging → production (same artifact)",
+      "name": "promoted: same URL + integrity as staging",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "s6 Kill switch",
+      "name": "page shows disabled fallback",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "s6 Kill switch",
+      "name": "reason propagates to the host",
+      "ok": true,
+      "detail": "recommendations unavailable (switched off: INC-4711 bad data)"
+    },
+    {
+      "section": "s6 Kill switch",
+      "name": "disabled module still listed with disabled=true",
+      "ok": true,
+      "detail": "{\"name\":\"recommendations\",\"url\":\"http://localhost:5090/recommendations/1.0.0/index.js\",\"integrity\":\"sha384-u5dAwkgGC/A25VpvikW/01tIfsyvMAmcDSzdM/BDiM59m+mnuUm9l"
+    },
+    {
+      "section": "s6 Kill switch",
+      "name": "other modules unaffected",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "s6 Kill switch",
+      "name": "re-enable restores the module",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "s7 Failure containment: bad releases",
+      "name": "crash on mount: shell survives, last good version stays",
+      "ok": true,
+      "detail": "{\"header\":\"1.0.0\",\"catalog\":\"1.0.0\",\"cart\":\"1.0.0\",\"recommendations\":\"1.0.0\",\"checkout\":\"1.0.0\"}"
+    },
+    {
+      "section": "s7 Failure containment: bad releases",
+      "name": "error boundary logged the failure",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "s7 Failure containment: bad releases",
+      "name": "unparseable bundle: shell survives",
+      "ok": true,
+      "detail": "{\"header\":\"1.0.0\",\"catalog\":\"1.0.0\",\"cart\":\"1.0.0\",\"recommendations\":\"1.0.0\",\"checkout\":\"1.0.0\"}"
+    },
+    {
+      "section": "s7 Failure containment: bad releases",
+      "name": "failed loads show up in module health",
+      "ok": true,
+      "detail": "{\"module\":\"recommendations\",\"environment\":\"production\",\"windowMinutes\":5,\"from\":\"2026-12-20T03:40:41.033Z\",\"to\":\"2026-12-20T03:45:41.033Z\",\"sampleCount\":4,\"errorCount\":1,\"loadSuccessRate\":0.75,\"p50LoadMs\":2,\"p95LoadMs\":3,\"trend\":\"insufficient_data\",\"variants\":{\"stable\":{\"sampleCount\":4,\"errorCount\":"
+    },
+    {
+      "section": "s8 Canary: sticky split, targeting, advance, abort, promote",
+      "name": "canary deploy accepted (status canary)",
+      "ok": true,
+      "detail": "canary 50%"
+    },
+    {
+      "section": "s8 Canary: sticky split, targeting, advance, abort, promote",
+      "name": "anonymous manifest stays stable",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "s8 Canary: sticky split, targeting, advance, abort, promote",
+      "name": "≈50% of 60 users land on canary",
+      "ok": true,
+      "detail": "25/60"
+    },
+    {
+      "section": "s8 Canary: sticky split, targeting, advance, abort, promote",
+      "name": "assignment is sticky per user",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "s8 Canary: sticky split, targeting, advance, abort, promote",
+      "name": "targeting rule plan=beta gets canary at 0%",
+      "ok": true,
+      "detail": "beta=2.0.0 free=1.0.0"
+    },
+    {
+      "section": "s8 Canary: sticky split, targeting, advance, abort, promote",
+      "name": "browser: beta user runs canary catalog, others stable",
+      "ok": true,
+      "detail": "2.0.0 / 1.0.0"
+    },
+    {
+      "section": "s8 Canary: sticky split, targeting, advance, abort, promote",
+      "name": "variant tag exposed to telemetry",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "s8 Canary: sticky split, targeting, advance, abort, promote",
+      "name": "published CDN copy ignores canary (stable only)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "s8 Canary: sticky split, targeting, advance, abort, promote",
+      "name": "canary abort",
+      "ok": true,
+      "detail": "HTTP 200"
+    },
+    {
+      "section": "s8 Canary: sticky split, targeting, advance, abort, promote",
+      "name": "after abort everyone is on stable",
+      "ok": true,
+      "detail": "1.0.0"
+    },
+    {
+      "section": "s8 Canary: sticky split, targeting, advance, abort, promote",
+      "name": "canary promote → 100%",
+      "ok": true,
+      "detail": "HTTP 200"
+    },
+    {
+      "section": "s9 Staged rollout (bands + health gate)",
+      "name": "staged rollout accepted",
+      "ok": true,
+      "detail": "canary 5%"
+    },
+    {
+      "section": "s9 Staged rollout (bands + health gate)",
+      "name": "manual advance to next band",
+      "ok": true,
+      "detail": "HTTP 200 {\"id\":\"cmxvazqjq02svwg67cf53mtcv\",\"moduleId\":\"cmxvaz2tl02i2wg675jyzfuue\",\"environmentId\":\"cmxvaz2t702hswg67innj5yxn\",\"environment\":\"production\",\"version\":\"1.1.0"
+    },
+    {
+      "section": "s9 Staged rollout (bands + health gate)",
+      "name": "traffic widened after advance",
+      "ok": true,
+      "detail": "50%"
+    },
+    {
+      "section": "s10 Integrity (SRI) and dependency contract gate",
+      "name": "browser rejects a bundle whose bytes do not match the manifest hash",
+      "ok": true,
+      "detail": "header slot = 1.0.0"
+    },
+    {
+      "section": "s10 Integrity (SRI) and dependency contract gate",
+      "name": "compatible shared dependency passes the gate",
+      "ok": true,
+      "detail": "HTTP 200 {\"dryRun\":true,\"validation\":{\"urlReachable\":false,\"integrityMatch\":null,\"corsAllowed\":null,\"contentType\":null,\"warnings\":[],\"errors\":[\"URL resolves to a private"
+    },
+    {
+      "section": "s10 Integrity (SRI) and dependency contract gate",
+      "name": "dry run reports the conflict (blockedByGate)",
+      "ok": true,
+      "detail": "[{\"package\":\"react\",\"between\":[{\"source\":\"cart\",\"range\":\"^19.0.0\"},{\"source\":\"(host)\",\"range\":\"^18.2.0\"}],\"reason\":\"no_common_version\"}]"
+    },
+    {
+      "section": "s10 Integrity (SRI) and dependency contract gate",
+      "name": "real deploy with conflicting react ^19 vs host ^18 is blocked (422)",
+      "ok": true,
+      "detail": "HTTP 422 Blocked by the dependency gate: react: ^19.0.0 (cart) vs ^18.2.0 ((host)). Use force to deploy anyway."
+    },
+    {
+      "section": "s10 Integrity (SRI) and dependency contract gate",
+      "name": "force overrides the gate (audit trail)",
+      "ok": true,
+      "detail": "HTTP 200"
+    },
+    {
+      "section": "s10 Integrity (SRI) and dependency contract gate",
+      "name": "dependency report endpoint",
+      "ok": true,
+      "detail": "{\"hostApp\":\"storefront\",\"environment\":\"production\",\"packages\":[\"react\"],\"sources\":[{\"name\":\"(host)\",\"dependencies\":{\"react\":\"^18.2.0\"}},{\"name\":\"cart\",\"dependencies\":{}},{\"name\":\"catalog\",\"dependencie"
+    },
+    {
+      "section": "s11 RBAC, module-scoped keys, approvals, freeze, emergency bypass",
+      "name": "members invited and accepted (developer, viewer, admin)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "s11 RBAC, module-scoped keys, approvals, freeze, emergency bypass",
+      "name": "viewer cannot deploy",
+      "ok": true,
+      "detail": "HTTP 403"
+    },
+    {
+      "section": "s11 RBAC, module-scoped keys, approvals, freeze, emergency bypass",
+      "name": "viewer cannot flip the kill switch",
+      "ok": true,
+      "detail": "HTTP 403"
+    },
+    {
+      "section": "s11 RBAC, module-scoped keys, approvals, freeze, emergency bypass",
+      "name": "developer can deploy",
+      "ok": true,
+      "detail": "HTTP 201"
+    },
+    {
+      "section": "s11 RBAC, module-scoped keys, approvals, freeze, emergency bypass",
+      "name": "module ownership: non-owner developer blocked from \"checkout\"",
+      "ok": true,
+      "detail": "HTTP 403 Only the owners of \"checkout\" or workspace admins can change it"
+    },
+    {
+      "section": "s11 RBAC, module-scoped keys, approvals, freeze, emergency bypass",
+      "name": "module-scoped CI key can deploy its own module",
+      "ok": true,
+      "detail": "HTTP 201"
+    },
+    {
+      "section": "s11 RBAC, module-scoped keys, approvals, freeze, emergency bypass",
+      "name": "module-scoped CI key cannot deploy another team's module",
+      "ok": true,
+      "detail": "HTTP 403"
+    },
+    {
+      "section": "s11 RBAC, module-scoped keys, approvals, freeze, emergency bypass",
+      "name": "approval policy set on production",
+      "ok": true,
+      "detail": "HTTP 200 {\"id\":\"cmxvazquw02xlwg6755vwmxwy\",\"environmentId\":\"cmxvaz2t702hswg67innj5yxn\",\"environment\":\"production\",\"hostApp\":\"stor"
+    },
+    {
+      "section": "s11 RBAC, module-scoped keys, approvals, freeze, emergency bypass",
+      "name": "developer deploy to production is held for approval (202)",
+      "ok": true,
+      "detail": "HTTP 202 {\"status\":\"pending_approval\",\"requestId\":\"cmxvazqv302xswg670faeam33\",\"requiredApprovers\":1,\"expiresAt\":\"2026-12-21T03:45:42.591Z\",\"changeTicket\":null,\"approvalUrl\":\"http://localhost:3000/w/northwind-m"
+    },
+    {
+      "section": "s11 RBAC, module-scoped keys, approvals, freeze, emergency bypass",
+      "name": "production manifest unchanged while pending",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "s11 RBAC, module-scoped keys, approvals, freeze, emergency bypass",
+      "name": "requester cannot approve own change",
+      "ok": true,
+      "detail": "HTTP 403"
+    },
+    {
+      "section": "s11 RBAC, module-scoped keys, approvals, freeze, emergency bypass",
+      "name": "admin approves → change applied",
+      "ok": true,
+      "detail": "HTTP 200"
+    },
+    {
+      "section": "s11 RBAC, module-scoped keys, approvals, freeze, emergency bypass",
+      "name": "even the owner needs approval (or bypass) under the policy",
+      "ok": true,
+      "detail": "HTTP 202"
+    },
+    {
+      "section": "s11 RBAC, module-scoped keys, approvals, freeze, emergency bypass",
+      "name": "emergency bypass with written justification",
+      "ok": true,
+      "detail": "HTTP 200 {\"id\":\"cmxvazqw802ymwg67gs4tkzzu\",\"type\":\"deploy\",\"module\":\"cart\",\"environment\":\"production\",\"status\":\"executed\",\"requestedBy\":{\"type\":\"user"
+    },
+    {
+      "section": "s11 RBAC, module-scoped keys, approvals, freeze, emergency bypass",
+      "name": "environment freeze",
+      "ok": true,
+      "detail": "HTTP 200"
+    },
+    {
+      "section": "s11 RBAC, module-scoped keys, approvals, freeze, emergency bypass",
+      "name": "deploy blocked during freeze",
+      "ok": true,
+      "detail": "HTTP 423 Environment \"production\" is frozen: Black Friday code freeze"
+    },
+    {
+      "section": "s11 RBAC, module-scoped keys, approvals, freeze, emergency bypass",
+      "name": "kill switch still works during freeze",
+      "ok": true,
+      "detail": "HTTP 200"
+    },
+    {
+      "section": "s11 RBAC, module-scoped keys, approvals, freeze, emergency bypass",
+      "name": "deploys resume after unfreeze",
+      "ok": true,
+      "detail": "HTTP 201"
+    },
+    {
+      "section": "s13 Observability: snapshots, diff, audit trail, history",
+      "name": "manifest snapshots recorded for every change",
+      "ok": true,
+      "detail": "HTTP 200, 34 snapshots"
+    },
+    {
+      "section": "s13 Observability: snapshots, diff, audit trail, history",
+      "name": "diff between two snapshots",
+      "ok": true,
+      "detail": "{\"from\":{\"id\":\"cmxvaz2w202j9wg67m1ygxjng\",\"createdAt\":\"2026-12-20T03:45:11.521Z\",\"etag\":\"sha256-7ZU2sQ2L3P0BwAwBIyYv0QXy2KrAHjF0JRXS6CA8zOE\"},\"to\":{\"id\":\"cmxvazqz9031awg67fawpef6q\",\"createdAt\":\"2026-12-20T03:45:42.740Z\","
+    },
+    {
+      "section": "s13 Observability: snapshots, diff, audit trail, history",
+      "name": "audit log lists changes with actors",
+      "ok": true,
+      "detail": "50 entries (keys events,nextCursor); e.g. {\"id\":\"cmxvazqz80318wg67gkk5tdn8\",\"action\":\"module.rollback\",\"actorId\":\"cmxvaz2sj02h9wg67fka7mfwh\",\"actorType\":\"user\",\"actor\":{\"type\":\"user\",\"id\":\"cmxvaz2sj02h9"
+    },
+    {
+      "section": "s13 Observability: snapshots, diff, audit trail, history",
+      "name": "audit hash chain verifies",
+      "ok": true,
+      "detail": "{\"ok\":true,\"rows\":74,\"head\":{\"chainSeq\":\"74\",\"hash\":\"dea61d9f08c22e6dc04f7613b817d29d189c18c2be0ef5ec28679f2230858221\"},\"problem\":null}"
+    },
+    {
+      "section": "s13 Observability: snapshots, diff, audit trail, history",
+      "name": "audit export (SIEM)",
+      "ok": true,
+      "detail": "HTTP 200, 30179 bytes"
+    },
+    {
+      "section": "s13 Observability: snapshots, diff, audit trail, history",
+      "name": "workspace-wide health overview",
+      "ok": true,
+      "detail": "{\"since\":\"2026-12-19T03:45:42.773Z\",\"hours\":24,\"series\":[]}"
+    },
+    {
+      "section": "s13 Observability: snapshots, diff, audit trail, history",
+      "name": "Prometheus /metrics is reachable",
+      "ok": true,
+      "detail": "HTTP 200"
+    },
+    {
+      "section": "s14 Webhooks and alerts / auto-rollback",
+      "name": "webhook to a receiver on a private/loopback address is accepted",
+      "ok": false,
+      "detail": "HTTP 400 {\"error\":{\"code\":\"BAD_REQUEST\",\"message\":\"Webhook URL rejected: URL resolves to a private or internal address\"}}"
+    },
+    {
+      "section": "s14 Webhooks and alerts / auto-rollback",
+      "name": "alert rule with auto_rollback created",
+      "ok": true,
+      "detail": "HTTP 201 {\"id\":\"cmxvazr0w0322wg677wn95gjw\",\"name\":\"recs load failures\",\"condition\":\"load_success_rate\",\"threshold\":0.9,\"action\":\"auto_rollback\",\"module\":{\"id\":\"cmxvaz2tx"
+    },
+    {
+      "section": "s14 Webhooks and alerts / auto-rollback",
+      "name": "health reports accepted (HTTP 202 ×8)",
+      "ok": true,
+      "detail": "202,202,202,202,202,202,202,202"
+    },
+    {
+      "section": "s14 Webhooks and alerts / auto-rollback",
+      "name": "alert fired and rolled the bad version back automatically",
+      "ok": true,
+      "detail": "20 s after the bad reports, landed on 1.2.0"
+    },
+    {
+      "section": "s14 Webhooks and alerts / auto-rollback",
+      "name": "auto-rollback lands on the last KNOWN-GOOD version (1.0.0)",
+      "ok": false,
+      "detail": "landed on 1.2.0"
+    },
+    {
+      "section": "s15 Resilience: registry down, CDN down, overrides, env from query",
+      "name": "baseline load via CDN copy or registry",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "s15 Resilience: registry down, CDN down, overrides, env from query",
+      "name": "registry unreachable → still boots from CDN copy",
+      "ok": true,
+      "detail": "source=network"
+    },
+    {
+      "section": "s15 Resilience: registry down, CDN down, overrides, env from query",
+      "name": "registry + CDN unreachable → boots from the copy persisted in localStorage",
+      "ok": true,
+      "detail": "source=persisted"
+    },
+    {
+      "section": "s15 Resilience: registry down, CDN down, overrides, env from query",
+      "name": "first-ever visit with everything down → blank shell (host must bundle a fallback manifest)",
+      "ok": true,
+      "detail": "{\"header\":\"absent\",\"catalog\":\"absent\",\"cart\":\"absent\",\"recommendations\":\"absent\",\"checkout\":\"absent\"}"
+    },
+    {
+      "section": "s15 Resilience: registry down, CDN down, overrides, env from query",
+      "name": "?harmoniq-override loads a local build of one module",
+      "ok": true,
+      "detail": "{\"header\":\"1.0.0\",\"catalog\":\"override\",\"cart\":\"1.0.0-hotfix\",\"recommendations\":\"failed\",\"checkout\":\"1.0.0\"}"
+    },
+    {
+      "section": "s15 Resilience: registry down, CDN down, overrides, env from query",
+      "name": "override is visible in telemetry tags",
+      "ok": true,
+      "detail": "override"
+    },
+    {
+      "section": "s15 Resilience: registry down, CDN down, overrides, env from query",
+      "name": "overrides ignored when allowOverrides=false (production hosts)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "s15 Resilience: registry down, CDN down, overrides, env from query",
+      "name": "?harmoniq-env selects the environment",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "s16 CLI",
+      "name": "cli whoami",
+      "ok": true,
+      "detail": "hq_cmxvaz2v… → workspace \"Northwind\" (northwind-mxvaz2ry) on http://localhost:4100"
+    },
+    {
+      "section": "s16 CLI",
+      "name": "cli deploy by module slug",
+      "ok": true,
+      "detail": "{\"id\":\"cmxvb078z0346wg67wqdtcl1w\",\"moduleId\":\"cmxvaz2tt02iawg67gttfmarr\",\"environmentId\":\"cmxvaz2t702hrwg67mazweqy4\",\"environment\":\"staging\",\"version\":\"1.1.0-cli\",\"url\":\"http://localhost:5090/cart/1.1"
+    },
+    {
+      "section": "s16 CLI",
+      "name": "cli deploy computes SRI from --file",
+      "ok": true,
+      "detail": "Deployed header 1.1.0-file to staging (manifest sha256-4B04wNSSIvK7mLkmtVV-SDC1bNtl11S1j8auVCt7An8)"
+    },
+    {
+      "section": "s16 CLI",
+      "name": "cli manifest pull (fallback manifest)",
+      "ok": true,
+      "detail": "Saved manifest (sha256-gT8OPp0rIVDgxnGVe_yGwpku-YyFjlZQgpogkBdjv14) to /Users/shashikumardhandapani/Documents/Workspace/"
+    },
+    {
+      "section": "s16 CLI",
+      "name": "cli import: workspace → harmoniq.yaml (GitOps)",
+      "ok": true,
+      "detail": "Wrote northwind-mxvaz2ry to /Users/shashikumardhandapani/Documents/Workspace/TrivioQ/Harmoniq/examples/enterprise-shop//.harmoniq.yaml"
+    },
+    {
+      "section": "s16 CLI",
+      "name": "cli plan right after import shows no drift",
+      "ok": true,
+      "detail": "No changes. The workspace matches the file."
+    },
+    {
+      "section": "s16 CLI",
+      "name": "cli validate command exists",
+      "ok": true,
+      "detail": "Usage: harmoniq validate [options]\n\nCheck that a bundle URL is reachable and mat"
+    },
+    {
+      "section": "s16 CLI",
+      "name": "cli plan/apply (workspace as code) exist",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "section": "s16 CLI",
+      "name": "cli without credentials fails with a clear message",
+      "ok": true,
+      "detail": "Error: No API key: pass --api-key, set HARMONIQ_API_KEY or run `harmoniq login`"
+    },
+    {
+      "section": "s17 Multi-host-app and org-shared modules",
+      "name": "admin-console manifest independent of storefront",
+      "ok": true,
+      "detail": "{\"audit-viewer\":\"1.0.0\"}"
+    },
+    {
+      "section": "s17 Multi-host-app and org-shared modules",
+      "name": "organization created",
+      "ok": true,
+      "detail": "HTTP 201 {\"slug\":\"org-northwind-mxvaz2ry\",\"name\":\"Northwind Group\"}"
+    },
+    {
+      "section": "s17 Multi-host-app and org-shared modules",
+      "name": "both workspaces attached to the org",
+      "ok": true,
+      "detail": "HTTP 200/200 {\"slug\":\"northwind-mxvaz2ry\",\"organization\":\"org-northwind-mxvaz2ry\"}"
+    },
+    {
+      "section": "s17 Multi-host-app and org-shared modules",
+      "name": "module shared with the organization",
+      "ok": true,
+      "detail": "HTTP 200 {\"id\":\"cmxvaz2tl02i2wg675jyzfuue\",\"slug\":\"header\",\"shared\":true}"
+    },
+    {
+      "section": "s17 Multi-host-app and org-shared modules",
+      "name": "sibling workspace manifest now contains the shared header",
+      "ok": true,
+      "detail": "[{\"n\":\"header\",\"v\":\"1.0.0\",\"shared\":true,\"owner\":\"northwind-mxvaz2ry\"}]"
+    },
+    {
+      "section": "s17 Multi-host-app and org-shared modules",
+      "name": "org catalog lists shared modules",
+      "ok": true,
+      "detail": "{\"total\":6,\"nextCursor\":null,\"modules\":[{\"id\":\"cmxvb07un034wwg67pw6jsf1i\",\"name\":\"audit-viewer\",\"slug\":\"audit-viewer\",\"description\":null,\"workspace\":\"northwind-"
+    },
+    {
+      "section": "s18 Previews, scheduled operations",
+      "name": "preview environment created on first deploy after enabling",
+      "ok": true,
+      "detail": "HTTP 201 {\"id\":\"cmxvb07z00375wg67xdrq6tll\",\"moduleId\":\"cmxvaz2tp02i6wg67fkznykec\",\"environmentId\":\"cmxvb07yt0370wg67ym8xsx7u\",\"environment\":\"pr-123\",\"version\":\"2.0.0\",\"url\":\"http://localhost:5090/catalog/2.0.0"
+    },
+    {
+      "section": "s18 Previews, scheduled operations",
+      "name": "preview manifest holds only what was deployed to it",
+      "ok": true,
+      "detail": "HTTP 200 catalog"
+    },
+    {
+      "section": "s18 Previews, scheduled operations",
+      "name": "scheduled deploy accepted",
+      "ok": true,
+      "detail": "HTTP 201 {\"id\":\"cmxvb07zj037fwg67tncm2qd5\",\"type\":\"deploy\",\"module\":\"header\",\"environment\":\"production\",\"description\":\"header 1.1.0 at 5s\",\"runAt\":\"2"
+    },
+    {
+      "section": "s18 Previews, scheduled operations",
+      "name": "scheduled deploy executed",
+      "ok": true,
+      "detail": "53 s after its runAt"
+    },
+    {
+      "section": "s19 Tenant isolation, immutability, concurrency, performance",
+      "name": "API key of workspace A cannot deploy into workspace B",
+      "ok": true,
+      "detail": "HTTP 403"
+    },
+    {
+      "section": "s19 Tenant isolation, immutability, concurrency, performance",
+      "name": "owner of A cannot read workspace B",
+      "ok": true,
+      "detail": "HTTP 404"
+    },
+    {
+      "section": "s19 Tenant isolation, immutability, concurrency, performance",
+      "name": "re-deploying an existing version number with a different artifact is rejected",
+      "ok": false,
+      "detail": "first HTTP 201, second HTTP 201 {\"id\":\"cmxvb1gxs03b9wg675vpysdk5\",\"moduleId\":\"cmxvaz2u102iiwg67umtf66gx\",\"environmentId\":\"cmxvaz2t702hrwg67mazweqy4\",\"environment\":\"staging\""
+    },
+    {
+      "section": "s19 Tenant isolation, immutability, concurrency, performance",
+      "name": "concurrent deploys of one module leave exactly one active version (4 rounds × 5 parallel)",
+      "ok": false,
+      "detail": "entries in manifest per round: ok:5 ok:5 ok:5 ok:5"
+    },
+    {
+      "section": "s19 Tenant isolation, immutability, concurrency, performance",
+      "name": "manifest cache-hit latency p99 < 50 ms (documented target)",
+      "ok": true,
+      "detail": "p50=0.3 ms p99=0.6 ms (200 sequential local requests)"
+    },
+    {
+      "section": "s19 Tenant isolation, immutability, concurrency, performance",
+      "name": "usage / quota endpoint",
+      "ok": true,
+      "detail": "{\"days\":30,\"workspace\":{\"slug\":\"northwind-mxvaz2ry\",\"name\":\"Northwind\",\"plan\":\"hobby\",\"current\":{\"members\":4,\"modules\":10,\"environmentsPerHostApp\":2,\"storageByt"
+    },
+    {
+      "section": "s21 Delivery latency of the published (CDN) manifest under a burst of tenants",
+      "name": "CDN copy current within 15 s for all 30 simultaneous publishes",
+      "ok": false,
+      "detail": "p50=154.1 s, max=180.3 s"
+    },
+    {
+      "section": "s20 Same MFE used by two host apps",
+      "name": "same module slug can be created under a 2nd host app",
+      "ok": true,
+      "detail": "HTTP 201"
+    },
+    {
+      "section": "s20 Same MFE used by two host apps",
+      "name": "slug-addressed deploy becomes ambiguous after that",
+      "ok": true,
+      "detail": "HTTP 409"
+    }
+  ],
+  "notes": [
+    {
+      "section": "s1 Workspace, host apps, modules, API keys",
+      "kind": "quirk",
+      "text": "A \"default\" host app is auto-created with every workspace even though the caller created their own host apps."
+    },
+    {
+      "section": "s2 Deploy v1 to staging+production, manifest delivery formats",
+      "kind": "security",
+      "text": "Manifests (module URLs, versions, commit metadata, kill-switch reasons) are readable without authentication by anyone who knows or guesses workspace/host/env slugs."
+    },
+    {
+      "section": "s7 Failure containment: bad releases",
+      "kind": "gap",
+      "text": "The SDK reports only load success/failure. A remote that loads fine but throws in mount() (version 1.1.0 here) is invisible to health unless the host calls client.reportModuleError itself; there is no automatic \"mount/render error\" signal, so auto-rollback alerts will not fire for it."
+    },
+    {
+      "section": "s8 Canary: sticky split, targeting, advance, abort, promote",
+      "kind": "probe",
+      "text": "canary/advance on a manual (non-staged) canary → HTTP 409 {\"error\":{\"code\":\"CONFLICT\",\"message\":\"No staged rollout of \\\"catalog\\\" in \\\"production\\\"\"}}"
+    },
+    {
+      "section": "s9 Staged rollout (bands + health gate)",
+      "kind": "probe",
+      "text": "The automatic band advance runs from a once-a-minute job (docs/features/progressive-delivery.md): a rollout with 1-minute holds cannot move faster than ~1 band/min and was not waited on here."
+    },
+    {
+      "section": "s10 Integrity (SRI) and dependency contract gate",
+      "kind": "gap",
+      "text": "POST /deploy of an unreachable URL with a bogus hash → HTTP 201. Validation (reachability, hash, CORS, content type) always runs on dry runs but on real deploys only with HARMONIQ_VALIDATE_BUNDLES=1 (default off), and it refuses private/internal addresses with no allow-list, so it cannot be used for artifacts on an internal CDN or VPC bucket. A CI typo ships a manifest that 404s or fails SRI on every host."
+    },
+    {
+      "section": "s10 Integrity (SRI) and dependency contract gate",
+      "kind": "probe",
+      "text": "host app sharedDependencies PATCH → HTTP 200 {\"slug\":\"storefront\",\"name\":\"Storefront\",\"description\":null,\"previewUrlTemplate\":null,\"sharedDependencies\":{\"react\":\"^18.2.0\"},\"strictExpose"
+    },
+    {
+      "section": "s11 RBAC, module-scoped keys, approvals, freeze, emergency bypass",
+      "kind": "probe",
+      "text": "developer rollback in an approval-gated environment → HTTP 202 {\"status\":\"pending_approval\",\"requestId\":\"cmxvazqx102zbwg679014nzwn\",\"requiredApprovers\":1,\"expiresAt\":\"2026-12-21T03:45:42.660Z\",\"changeTic"
+    },
+    {
+      "section": "s11 RBAC, module-scoped keys, approvals, freeze, emergency bypass",
+      "kind": "probe",
+      "text": "developer kill switch in an approval-gated environment → HTTP 200"
+    },
+    {
+      "section": "s11 RBAC, module-scoped keys, approvals, freeze, emergency bypass",
+      "kind": "probe",
+      "text": "rollback during freeze → HTTP 423 {\"error\":{\"code\":\"LOCKED\",\"message\":\"Environment \\\"production\\\" is frozen: Black Friday code freeze\",\"details\":{\"environ"
+    },
+    {
+      "section": "s13 Observability: snapshots, diff, audit trail, history",
+      "kind": "probe",
+      "text": "snapshot list requires auth? anonymous → 401"
+    },
+    {
+      "section": "s13 Observability: snapshots, diff, audit trail, history",
+      "kind": "probe",
+      "text": "/metrics anonymous → HTTP 200"
+    },
+    {
+      "section": "s14 Webhooks and alerts / auto-rollback",
+      "kind": "gap",
+      "text": "Webhook (and bundle-validation) targets must be public addresses (SSRF guard) with no allow-list. Enterprises usually want deploy events to reach internal Slack bridges, Jenkins, ServiceNow or Argo behind the firewall; today those can only be reached through a public relay."
+    },
+    {
+      "section": "s14 Webhooks and alerts / auto-rollback",
+      "kind": "bug",
+      "text": "\"Previous version\" for auto-rollback (and `rollback --previous`) means the previously DEPLOYED row, not the last version that was healthy. After 1.2.0 (a syntax-error build) had been rolled back and 1.1.0 was redeployed, the alert rolled back to 1.2.0, a version already known to be broken. Rollback needs a \"last known good\" notion (e.g. skip versions that were themselves rolled back/auto-rolled-back, or let the alert rule pin a target)."
+    },
+    {
+      "section": "s14 Webhooks and alerts / auto-rollback",
+      "kind": "probe",
+      "text": "Alerts are evaluated by a once-a-minute job; here the rollback landed 20 s after the bad reports (worst case ≈ 60 s + the evaluation window). Good for an incident, but not instant."
+    },
+    {
+      "section": "s15 Resilience: registry down, CDN down, overrides, env from query",
+      "kind": "gap",
+      "text": "The SDK supports fallbackManifest, but nothing builds it into the host automatically: you must remember to run `harmoniq manifest pull` in the host build and keep it fresh, or a first-time visitor during a registry+CDN outage sees an empty shell."
+    },
+    {
+      "section": "s15 Resilience: registry down, CDN down, overrides, env from query",
+      "kind": "security",
+      "text": "allowOverrides and environmentFromQuery are plain booleans in the host code. If a production build ships with them on, anyone can append ?harmoniq-override=header@https://evil.example/x.js and run arbitrary script in the user's session (no integrity). There is no registry-side allow-list of override origins and no CSP guidance in the SDK docs."
+    },
+    {
+      "section": "s16 CLI",
+      "kind": "probe",
+      "text": "cli doctor ok=true: ✓ registry reachable: http://localhost:4100 | ✓ API key valid for workspace: northwind-mxvaz2ry | ✓ manifest resolves: 5 modules (sha256-gT8OPp0rIVDgxnGVe_yGwpku-YyFjlZQgpogkBdjv14) | ✓ module \"catalog\" in manifest: 1.0.0 → http://localhost:5090/catalog/1.0.0/index.js | ✓ bundle reachable: text/javascript | ✓ integrity (SRI) matches: sha384-wPqcMZ0aAuXrV6xHHfHsjficMgVJewhv5sBABmb/9ClGOPQk/fKdVr+oSIoc0cbD | ✓ CORS allows cross-origin loading: Access-Control-Allow-Origin present | - exposes match the bundle: no exposes declared for this version | ✓ published copy is current: http://localhost:410"
+    },
+    {
+      "section": "s16 CLI",
+      "kind": "probe",
+      "text": "cli canary help ok=true: Usage: harmoniq canary [options] [command]\n\nManage canary releases (start one with `deploy --canary <percent>`)\n\nOptions:\n  -h, --help      "
+    },
+    {
+      "section": "s17 Multi-host-app and org-shared modules",
+      "kind": "design",
+      "text": "Org-shared modules are injected into the manifests of every sibling workspace's environment with the same name (0 → 1); there is no per-consumer opt-in, version pinning or per-host-app targeting, so sharing \"header\" changes every consuming host the moment its owner deploys."
+    },
+    {
+      "section": "s18 Previews, scheduled operations",
+      "kind": "probe",
+      "text": "ephemeral preview deploy to a new env \"pr-123\" → HTTP 403 {\"error\":{\"code\":\"FORBIDDEN\",\"message\":\"This workspace does not allow preview environments\"}}"
+    },
+    {
+      "section": "s18 Previews, scheduled operations",
+      "kind": "probe",
+      "text": "enable allowEphemeralEnvironments → HTTP 200"
+    },
+    {
+      "section": "s18 Previews, scheduled operations",
+      "kind": "gap",
+      "text": "A preview environment is empty except for the module that triggered it, so the PR preview of one MFE does not contain the other four unless CI copies them (promote ×N). A \"clone production into preview, then override one module\" helper would remove that step."
+    },
+    {
+      "section": "s18 Previews, scheduled operations",
+      "kind": "probe",
+      "text": "Scheduled operations run on a once-a-minute tick: a deploy scheduled for +5 s took effect 53 s after its runAt. Fine for planned releases; no second-level precision."
+    },
+    {
+      "section": "s19 Tenant isolation, immutability, concurrency, performance",
+      "kind": "gap",
+      "text": "The same version string can be deployed twice with a different URL/hash: versions are not immutable by number, so \"1.0.0\" in the audit log is ambiguous. (Rows are append-only, but nothing prevents re-using a label.)"
+    },
+    {
+      "section": "s19 Tenant isolation, immutability, concurrency, performance",
+      "kind": "bug",
+      "text": "RACE: parallel deploys of one module to one environment can each end up \"active\", so the manifest lists the module several times (rounds: ok:5 ok:5 ok:5 ok:5) and which version a host runs depends on array order. No row lock/advisory lock/partial unique index on (module, environment) WHERE status='active'. Triggers: CI retries, two pipelines, a scheduled operation racing a manual deploy."
+    },
+    {
+      "section": "s19 Tenant isolation, immutability, concurrency, performance",
+      "kind": "probe",
+      "text": "rate limit on manifest reads: 600/min per client IP. Hosts behind one corporate NAT/proxy share that budget; polling every 1 s per user from 100 users behind one egress IP would exceed it (the SDK's ETag/304 doesn't avoid counting)."
+    },
+    {
+      "section": "s21 Delivery latency of the published (CDN) manifest under a burst of tenants",
+      "kind": "bug",
+      "text": "PUBLISH QUEUE LAG: 30 publishes queued together took 180 s to drain (p50 154 s) although each job runs in ~0 ms. The manifest.publish worker is registered with pg-boss defaults (one job per poll, 2 s interval), i.e. ≈0.5 jobs/s per replica. Because the SDK is CDN-first, a rollback or kill switch reaches those hosts only after this lag (the registry itself is instant). Raise batchSize/localConcurrency, publish inline for the originating request, or have the SDK prefer the registry for freshness."
+    },
+    {
+      "section": "s20 Same MFE used by two host apps",
+      "kind": "gap",
+      "text": "Sharing one MFE (e.g. header) between two host apps creates two independent modules with separate histories; once the slug exists twice, every slug-based API call and CLI command (deploy, rollback, kill-switch) fails with 409 \"use the module id\". Releasing once does not update both hosts."
+    }
+  ]
+}

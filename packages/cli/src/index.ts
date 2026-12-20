@@ -30,6 +30,10 @@ export function buildProgram() {
     .option('--registry-url <url>', 'Registry URL (env HARMONIQ_REGISTRY_URL)')
     .option('--api-key <key>', 'API key (env HARMONIQ_API_KEY)')
     .option('--workspace <slug>', 'Workspace slug (env HARMONIQ_WORKSPACE)')
+    .option(
+      '--host-app <slug>',
+      'Host app of --module, when its slug exists in several host apps (env HARMONIQ_HOST_APP)'
+    )
     .option('--profile <name>', 'Saved profile (env HARMONIQ_PROFILE)', undefined)
     .option(
       '--change-ticket <id>',

@@ -1,0 +1,6 @@
+.data/
+.data-fallback-manifest.json
+.harmoniq.yaml
+node_modules/
+.probe/
+cdn/

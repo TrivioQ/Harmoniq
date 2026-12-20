@@ -236,6 +236,9 @@ model ModuleVersion {
   /// When the version last became the active one. Never set for a canary that was
   /// aborted, so "roll back to the previous version" skips it.
   activatedAt      DateTime?
+  /// When a rollback (manual or automatic) or a canary abort took this version out.
+  /// "Roll back to the previous version" never picks a version that has this set.
+  rolledBackAt     DateTime?
   deletedAt        DateTime?
   workspace        Workspace           @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   remoteModule     RemoteModule        @relation(fields: [remoteModuleId], references: [id], onDelete: Cascade)
@@ -243,6 +246,9 @@ model ModuleVersion {
   promotedFrom     ModuleVersion?      @relation("PromotedFrom", fields: [promotedFromId], references: [id])
   PromotedTo       ModuleVersion[]     @relation("PromotedFrom")
 
+  // VER-03 / CAN-01: partial unique indexes "ModuleVersion_one_active_key" and
+  // "ModuleVersion_one_canary_key" on (remoteModuleId, environmentId) WHERE status is
+  // active / canary and deletedAt IS NULL (raw SQL in migration 20261219100000).
   @@index([workspaceId, remoteModuleId, environmentId, status])
   @@index([deletedAt])
 }

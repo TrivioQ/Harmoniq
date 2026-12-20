@@ -60,6 +60,8 @@ const entry = client.getModuleEntry('checkout');
 
 **Events** (`EVENTS.*`): `manifestUpdate` (only when the content changes), `moduleDisabled` (`{ name, reason }`, when the kill switch turns a module off), `variantAssigned` (first assignment and changes), `manifestStale` (serving a persisted or bundled copy), `error` (each failed fetch).
 
+**Kill switches and rollbacks on CDN-first hosts**: the registry publishes the CDN copy as part of every change (and again from its job queue), so it is usually current within seconds, but the CDN then caches it for up to `max-age` (30 s by default). Hosts that need a kill switch or rollback to apply within one poll should list the registry first in `sources` (keeping the CDN copy as the fallback), or serve the published copy with a shorter CDN TTL.
+
 **Failures**: sources are tried in order. If all fail, the last manifest stays in use (stale beats broken) and polling backs off. On a cold start with every source down, `init()` uses the persisted copy, then `fallbackManifest`, and emits `manifestStale`; `getSource()` reports `network`, `persisted` or `fallback`. `init()` rejects only when none of these exist.
 
 ### Loading modules (SYS-03)
