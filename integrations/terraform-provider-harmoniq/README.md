@@ -45,7 +45,7 @@ Instance administration (`harmoniq_instance_setting`, `harmoniq_workspace_plan`,
 
 ## Behaviour worth knowing
 
-- New workspaces come with a `default` host app with `staging` and `production` environments. Import it (`terraform import harmoniq_host_app.default <workspace>/default`) or ignore it.
+- New workspaces start without host apps; the first `harmoniq_host_app` becomes the workspace's default. With `default_host_app = true` the workspace also gets a `default` host app with `staging` and `production` environments: import it (`terraform import harmoniq_host_app.default <workspace>/default`) to manage it. `default_host_app` is only applied at creation and isn't read back on import.
 - Deleting a host app, environment or module is refused while it serves module versions: roll them back first. Versions are deployed by CI (the CLI, GitHub action or GitLab component), not Terraform.
 - API key secrets and webhook signing secrets are only known at creation. They are empty after an import.
 - `harmoniq_instance_setting` takes the whole setting as JSON. A change made in the admin panel shows as a diff and the next apply restores the Terraform value. Destroying it resets the setting to the environment's defaults.

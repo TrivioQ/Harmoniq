@@ -162,13 +162,32 @@ All API additions are additive. New org roles don't change the meaning of `org_a
 
 ## Change History
 
-### 2026-12-19 — Workspaces without the `default` host app
+### 2026-12-19 — Workspaces start without a host app
 
 **Type:** feature
 **PR / Branch:** fix/findings-phase-2
-**Refs:** ORG-08, TLC-05
+**Refs:** ORG-08, TLC-05, IaC-01
 
 #### What changed
+
+- `POST /api/workspaces` and `POST /api/orgs/:org/workspaces` take `defaultHostApp`, **default `false`**: a new workspace has no host apps, and the first one created becomes the default (so legacy manifest URLs and `doctor` keep working). `defaultHostApp: true` creates the `default` host app with `staging` and `production`, as every workspace got before.
+- Dashboard: both create-workspace forms have "Start with a default host app", checked by default, so the dashboard's quick start is unchanged.
+- Terraform: `harmoniq_workspace.default_host_app` (default `false`, applied at creation only).
+- The e2e scripts (`scripts/e2e-core-loop.sh`, `examples/vite-mf/e2e.mjs`) ask for the default host app they deploy to.
+
+#### Why
+
+Callers that create their own host apps (IaC, scripts) got an extra, unused host app that showed in counts. With no production deployments yet, the default changed directly instead of through a deprecation period.
+
+#### Breaking changes
+
+API and Terraform callers that relied on the automatic `default` host app must send `defaultHostApp: true` (`default_host_app = true`), or create their host apps.
+
+#### Testing
+
+`workspaceDefaults.test.ts`; tests that use the `default` host app as a fixture now request it. Terraform: client unit test, acceptance test `TestAccFullStack` against a development registry.
+
+### What changed
 
 - `POST /api/workspaces` and `POST /api/orgs/:org/workspaces` take `defaultHostApp` (default `true`). With `false` no `default` host app is created; the first host app created becomes the default, so legacy manifest URLs and `doctor` keep working.
 

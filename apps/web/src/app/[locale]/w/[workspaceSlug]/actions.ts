@@ -225,7 +225,12 @@ export async function createWorkspaceAction(
   return run(
     () =>
       authedFetch('/api/workspaces', {
-        body: { name: field(form, 'name'), slug: field(form, 'slug') },
+        body: {
+          name: field(form, 'name'),
+          slug: field(form, 'slug'),
+          // Unchecked boxes aren't submitted: no host app unless asked for.
+          defaultHostApp: form.get('defaultHostApp') === 'on',
+        },
       }),
     (t) => ({ status: 'success', message: t('workspaceCreated') })
   );

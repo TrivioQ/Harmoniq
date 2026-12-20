@@ -4168,7 +4168,7 @@
                   },
                   "defaultHostApp": {
                     "type": "boolean",
-                    "default": true
+                    "default": false
                   }
                 },
                 "required": ["name", "slug"],
@@ -6030,7 +6030,7 @@
                   },
                   "defaultHostApp": {
                     "type": "boolean",
-                    "default": true
+                    "default": false
                   }
                 },
                 "required": ["name", "slug"],

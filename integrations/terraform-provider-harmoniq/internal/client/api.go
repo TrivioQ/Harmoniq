@@ -165,8 +165,9 @@ func (c *Client) FindEnvironment(ctx context.Context, workspace, hostApp, slug s
 }
 
 // CreateWorkspace creates a workspace in an organization (needs an org key with the admin scope).
-func (c *Client) CreateWorkspace(ctx context.Context, org, slug, name string, owners []string) error {
-	body := map[string]any{"slug": slug, "name": name}
+// With defaultHostApp it also gets a `default` host app (staging and production).
+func (c *Client) CreateWorkspace(ctx context.Context, org, slug, name string, owners []string, defaultHostApp bool) error {
+	body := map[string]any{"slug": slug, "name": name, "defaultHostApp": defaultHostApp}
 	if len(owners) > 0 {
 		// TLC-05: invited as owners; until one joins, org admins act as owners.
 		body["owners"] = owners

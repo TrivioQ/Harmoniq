@@ -24,7 +24,8 @@
     "transferOrg": "{from} quiere entregarte la administración de {name}",
     "transferExpires": "Hasta el {date}",
     "accept": "Aceptar",
-    "decline": "Rechazar"
+    "decline": "Rechazar",
+    "defaultHostApp": "Empezar con una aplicación anfitriona predeterminada (staging y production)"
   },
   "WorkspaceLayout": {
     "overview": "Resumen",
@@ -954,7 +955,8 @@
     "approvalsWaiting": "{count, plural, one {# aprobación pendiente} other {# aprobaciones pendientes}}",
     "pagination": "Páginas",
     "firstPage": "Primera página",
-    "nextPage": "Página siguiente"
+    "nextPage": "Página siguiente",
+    "defaultHostApp": "Empezar con una aplicación anfitriona predeterminada (staging y production)"
   },
   "OrgCatalog": {
     "title": "Catálogo de módulos",

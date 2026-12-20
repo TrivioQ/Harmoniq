@@ -7,7 +7,7 @@ import { FastifyInstance } from 'fastify';
 import { buildApp } from '../app';
 import { Fixtures, bearer } from './helpers/fixtures';
 
-/** Workspaces get a `default` host app unless the caller creates its own. */
+/** Workspaces start empty unless the caller asks for the `default` host app. */
 describe('Default host app on workspace creation', () => {
   let app: FastifyInstance;
   let fx: Fixtures;
@@ -44,13 +44,8 @@ describe('Default host app on workspace creation', () => {
     await app.close();
   });
 
-  it('creates the default host app by default', async () => {
+  it('starts empty by default; the first host app created becomes the default', async () => {
     const slug = await create({});
-    expect(await hostApps(slug)).toMatchObject([{ slug: 'default', isDefault: true }]);
-  });
-
-  it('skips it with defaultHostApp: false; the first host app becomes the default', async () => {
-    const slug = await create({ defaultHostApp: false });
     expect(await hostApps(slug)).toEqual([]);
     const res = await app.inject({
       method: 'POST',
@@ -60,5 +55,10 @@ describe('Default host app on workspace creation', () => {
     });
     expect(res.statusCode).toBe(201);
     expect(await hostApps(slug)).toMatchObject([{ slug: 'storefront', isDefault: true }]);
+  });
+
+  it('creates the default host app with defaultHostApp: true', async () => {
+    const slug = await create({ defaultHostApp: true });
+    expect(await hostApps(slug)).toMatchObject([{ slug: 'default', isDefault: true }]);
   });
 });

@@ -41,7 +41,11 @@ describe('Workspace administration', () => {
 
   describe('workspaces', () => {
     it('lets a user create a workspace they own, with a default host app', async () => {
-      const res = await as(ownerToken).post('/api/workspaces', { name: 'Acme', slug });
+      const res = await as(ownerToken).post('/api/workspaces', {
+        name: 'Acme',
+        slug,
+        defaultHostApp: true,
+      });
       expect(res.statusCode).toBe(201);
 
       const ws = await as(ownerToken).get(`/api/workspaces/${slug}`);

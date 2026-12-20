@@ -12,10 +12,10 @@ export const CreateWorkspaceSchema = z.object({
   name: z.string().min(1).max(120),
   slug: SlugSchema,
   /**
-   * Create the `default` host app (staging + production). `false` for callers that create
-   * their own host apps (IaC, scripts); the first host app created then becomes the default.
+   * Also create a `default` host app (staging + production) to deploy to at once. Without
+   * it the workspace starts empty, and the first host app created becomes the default.
    */
-  defaultHostApp: z.boolean().optional().default(true),
+  defaultHostApp: z.boolean().optional().default(false),
 });
 
 /**

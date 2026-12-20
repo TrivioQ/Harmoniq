@@ -12,8 +12,8 @@ import { createInvitation } from './invitations';
 import { type ManifestPublisher, publishedPaths } from './manifestPublisher';
 
 /**
- * A new workspace with its creator as owner and, unless `defaultHostApp: false`, a default
- * host app (staging and production). Runs as the system role: the tenant doesn't exist yet. ORG-08: created
+ * A new workspace with its creator as owner and, with `defaultHostApp`, a default host app
+ * (staging and production). Runs as the system role: the tenant doesn't exist yet. ORG-08: created
  * inside an organization when `organizationId` is given.
  */
 export async function createWorkspace(
@@ -25,7 +25,7 @@ export async function createWorkspace(
     owners?: string[];
     /** INST-34: the instance's default (90 days unless set in the admin panel). */
     retentionDays?: number;
-    /** Default true. */
+    /** Create the `default` host app (default false). */
     defaultHostApp?: boolean;
   },
   /** A user becomes the owner. An org API key (IaC-01) creates it ownerless: org admins administer it. */
@@ -81,7 +81,7 @@ export async function createWorkspace(
           },
         });
       }
-      if (input.defaultHostApp !== false) {
+      if (input.defaultHostApp) {
         await tx.hostApp.create({
           data: {
             workspaceId: ws.id,
