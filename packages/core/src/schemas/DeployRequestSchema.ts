@@ -12,9 +12,9 @@ export const DeployRequestSchema = z.object({
   /** SRI hash, e.g. `sha384-…`. */
   integrity: z.string().regex(/^sha(256|384|512)-[A-Za-z0-9+/=]+$/, 'Expected an SRI hash'),
   commitSha: z.string().max(64).optional(),
-  dependencies: z.record(z.string()).optional(),
-  exposes: z.record(z.string()).optional(),
-  metadata: z.record(z.unknown()).optional(),
+  dependencies: z.record(z.string(), z.string()).optional(),
+  exposes: z.record(z.string(), z.string()).optional(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
   /** Bucket object key when the bundle was uploaded via `upload-url`. */
   storagePath: z.string().max(1024).optional(),
   /**

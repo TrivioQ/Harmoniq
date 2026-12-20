@@ -57,7 +57,7 @@ export const GitOpsHostAppSchema = z.object({
     .refine((v) => v.includes('{environment}'), 'Must contain {environment}')
     .nullable()
     .optional(),
-  sharedDependencies: z.record(z.string().min(1).max(200)).nullable().optional(),
+  sharedDependencies: z.record(z.string(), z.string().min(1).max(200)).nullable().optional(),
   strictExposes: z.boolean().optional(),
   environments: z.array(GitOpsEnvironmentSchema).optional(),
   modules: z.array(GitOpsModuleSchema).optional(),

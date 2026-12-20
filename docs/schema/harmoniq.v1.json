@@ -1,6 +1,7 @@
 {
   "$id": "urn:harmoniq:schema:harmoniq-yaml:v1",
   "title": "Harmoniq workspace configuration (harmoniq.yaml, version 1)",
+  "$schema": "http://json-schema.org/draft-07/schema#",
   "type": "object",
   "properties": {
     "version": {
@@ -53,6 +54,9 @@
             "anyOf": [
               {
                 "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
                 "additionalProperties": {
                   "type": "string",
                   "minLength": 1,
@@ -90,31 +94,31 @@
                       "type": "object",
                       "properties": {
                         "requiredApprovers": {
+                          "default": 1,
                           "type": "integer",
                           "minimum": 1,
-                          "maximum": 10,
-                          "default": 1
+                          "maximum": 10
                         },
                         "eligibleRoles": {
+                          "minItems": 1,
                           "type": "array",
                           "items": {
                             "type": "string",
                             "enum": ["developer", "admin", "owner"]
-                          },
-                          "minItems": 1
+                          }
                         },
                         "requireChangeTicket": {
-                          "type": "boolean",
-                          "default": false
+                          "default": false,
+                          "type": "boolean"
                         },
                         "ticketUrlPattern": {
                           "type": "string"
                         },
                         "expiryHours": {
+                          "default": 24,
                           "type": "integer",
                           "minimum": 1,
-                          "maximum": 720,
-                          "default": 24
+                          "maximum": 720
                         }
                       },
                       "required": ["eligibleRoles"],
@@ -195,12 +199,13 @@
                   ]
                 },
                 "owners": {
+                  "maxItems": 100,
                   "type": "array",
                   "items": {
                     "type": "string",
-                    "format": "email"
-                  },
-                  "maxItems": 100
+                    "format": "email",
+                    "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                  }
                 }
               },
               "required": ["slug"],
@@ -222,6 +227,7 @@
             "format": "uri"
           },
           "events": {
+            "minItems": 1,
             "type": "array",
             "items": {
               "anyOf": [
@@ -263,8 +269,7 @@
                   "const": "*"
                 }
               ]
-            },
-            "minItems": 1
+            }
           },
           "active": {
             "type": "boolean"
@@ -341,6 +346,5 @@
     }
   },
   "required": ["version"],
-  "additionalProperties": false,
-  "$schema": "http://json-schema.org/draft-07/schema#"
+  "additionalProperties": false
 }

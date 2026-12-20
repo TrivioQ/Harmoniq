@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import type { FastifyDynamicSwaggerOptions } from '@fastify/swagger';
-import type { ZodTypeAny } from 'zod';
-import { zodToJsonSchema } from 'zod-to-json-schema';
+import type { z } from 'zod';
+import { toJsonSchema } from './services/jsonSchema';
 import { DeployRequestSchema } from '@harmoniq/core/dist/schemas/DeployRequestSchema';
 import {
   FreezeOverrideRequestSchema,
@@ -75,7 +75,7 @@ const MODULE = `${WS}/modules/:moduleRef`;
 const ENV = `${WS}/host-apps/:hostAppSlug/environments/:envSlug`;
 const ORG = '/api/orgs/:orgSlug';
 
-const BODIES: Record<string, ZodTypeAny> = {
+const BODIES: Record<string, z.ZodType> = {
   [`POST ${WS}/modules`]: CreateModuleSchema,
   [`PATCH ${MODULE}`]: UpdateModuleSchema,
   [`PUT ${MODULE}/owners`]: SetModuleOwnersSchema,
@@ -173,11 +173,9 @@ const isPublic = (method: string, url: string) =>
   ['/health', '/ready', '/metrics'].includes(url) ||
   (method === 'GET' && url === '/api/schema/manifest.json');
 
-const jsonSchema = (schema: ZodTypeAny) => {
-  const result = zodToJsonSchema(schema, {
-    $refStrategy: 'none',
-    target: 'openApi3',
-  }) as Record<string, unknown>;
+const jsonSchema = (schema: z.ZodType) => {
+  // Request bodies: fields with defaults are optional (input), every schema inlined.
+  const result = toJsonSchema(schema, { target: 'openapi-3.0', io: 'input' });
   delete result.$schema;
   return result;
 };

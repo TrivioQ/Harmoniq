@@ -61,13 +61,13 @@ export const QuotaSchema = z.enum([
 ]);
 export type Quota = z.infer<typeof QuotaSchema>;
 export type PlanLimits = Record<Quota, number | null>;
-export const PlanLimitsSchema = z.record(QuotaSchema, z.number().int().min(0).nullable());
+export const PlanLimitsSchema = z.partialRecord(QuotaSchema, z.number().int().min(0).nullable());
 /** `HARMONIQ_PLAN_LIMITS`: quotas by plan (built here: zod's `record` needs one zod copy). */
-export const PlanLimitsByPlanSchema = z.record(PlanSchema, PlanLimitsSchema);
+export const PlanLimitsByPlanSchema = z.partialRecord(PlanSchema, PlanLimitsSchema);
 
 /** PLN-06: per-tenant exceptions to its plan, set by instance admins. */
 export const PlanOverridesSchema = z.object({
-  features: z.record(PlanFeatureSchema, z.boolean()).optional(),
+  features: z.partialRecord(PlanFeatureSchema, z.boolean()).optional(),
   limits: PlanLimitsSchema.optional(),
 });
 export type PlanOverrides = z.infer<typeof PlanOverridesSchema>;

@@ -231,7 +231,7 @@ function planFeatures(json: string | undefined): Record<Plan, PlanFeature[]> {
   } catch {
     throw new ConfigError('HARMONIQ_PLAN_FEATURES must be JSON, e.g. {"hobby":["approvals"]}');
   }
-  const result = z.record(PlanSchema, z.array(PlanFeatureSchema)).safeParse(parsed);
+  const result = z.partialRecord(PlanSchema, z.array(PlanFeatureSchema)).safeParse(parsed);
   if (!result.success) {
     throw new ConfigError(`HARMONIQ_PLAN_FEATURES: ${result.error.issues[0].message}`);
   }
