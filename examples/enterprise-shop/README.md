@@ -43,28 +43,28 @@ Query parameters of the host: `env`, `host`, `user`, `plan` (canary targeting), 
 
 ## What the scenarios cover
 
-| #   | Scenario                                                                                                              |
-| --- | --------------------------------------------------------------------------------------------------------------------- |
-| s1  | Workspace, two host apps, five modules, API keys                                                                      |
-| s2  | Deploy to staging/production; manifest, ETag/304, import map, Native Federation manifest, published CDN copy          |
-| s3  | Host composes five MFEs; cross-MFE events; telemetry tags                                                             |
-| s4  | Deploy and rollback (previous / by version) reaching an **open page** with no rebuild and no reload                   |
-| s5  | Promotion staging → production (same artifact)                                                                        |
-| s6  | Kill switch (reason propagates, others unaffected)                                                                    |
-| s7  | Bad releases: crash on mount, unparseable bundle; health reporting                                                    |
-| s8  | Canary: sticky split, targeting rules, abort, promote                                                                 |
-| s9  | Staged rollout bands and manual advance                                                                               |
-| s10 | SRI enforcement in the browser, deploy-time validation, shared-dependency gate (`react ^19` vs host `^18`)            |
-| s11 | RBAC, module ownership, module-scoped CI keys, approvals, self-approval, emergency bypass, freeze                     |
-| s13 | Snapshots, diff, audit log, hash-chain verification, export, `/metrics`                                               |
-| s14 | Webhooks, alert rule with **auto-rollback** driven by health reports                                                  |
-| s15 | Registry down, CDN down, both down, fresh visitor; local overrides; environment from query                            |
-| s16 | CLI: whoami, doctor, deploy (+SRI from file), manifest pull, GitOps import/plan                                       |
-| s17 | Second host app; organization-shared module appearing in a sibling workspace                                          |
-| s18 | Preview environments; scheduled deploy                                                                                |
-| s19 | Tenant isolation, version immutability, **concurrent deploys**, manifest latency, quotas                              |
-| s20 | The same MFE slug under two host apps                                                                                 |
-| s21 | Delay before the published (CDN) manifest catches up when many tenants deploy at once                                 |
+| #   | Scenario                                                                                                     |
+| --- | ------------------------------------------------------------------------------------------------------------ |
+| s1  | Workspace, two host apps, five modules, API keys                                                             |
+| s2  | Deploy to staging/production; manifest, ETag/304, import map, Native Federation manifest, published CDN copy |
+| s3  | Host composes five MFEs; cross-MFE events; telemetry tags                                                    |
+| s4  | Deploy and rollback (previous / by version) reaching an **open page** with no rebuild and no reload          |
+| s5  | Promotion staging → production (same artifact)                                                               |
+| s6  | Kill switch (reason propagates, others unaffected)                                                           |
+| s7  | Bad releases: crash on mount, unparseable bundle; health reporting                                           |
+| s8  | Canary: sticky split, targeting rules, abort, promote                                                        |
+| s9  | Staged rollout bands and manual advance                                                                      |
+| s10 | SRI enforcement in the browser, deploy-time validation, shared-dependency gate (`react ^19` vs host `^18`)   |
+| s11 | RBAC, module ownership, module-scoped CI keys, approvals, self-approval, emergency bypass, freeze            |
+| s13 | Snapshots, diff, audit log, hash-chain verification, export, `/metrics`                                      |
+| s14 | Webhooks, alert rule with **auto-rollback** driven by health reports                                         |
+| s15 | Registry down, CDN down, both down, fresh visitor; local overrides; environment from query                   |
+| s16 | CLI: whoami, doctor, deploy (+SRI from file), manifest pull, GitOps import/plan                              |
+| s17 | Second host app; organization-shared module appearing in a sibling workspace                                 |
+| s18 | Preview environments; scheduled deploy                                                                       |
+| s19 | Tenant isolation, version immutability, **concurrent deploys**, manifest latency, quotas                     |
+| s20 | The same MFE slug under two host apps                                                                        |
+| s21 | Delay before the published (CDN) manifest catches up when many tenants deploy at once                        |
 
 A failed check means "Harmoniq did not do what a reasonable platform team would expect"; each one is explained in
 FINDINGS.md. Lines marked ⚑ in the output are observations that are not pass/fail (gaps, design notes, probes).
