@@ -17,9 +17,9 @@ export default async function AdminSettingsIndexPage() {
 
   return (
     <div className="space-y-6 max-w-3xl">
-      <h1 className="text-2xl font-bold text-gray-900">{t('indexTitle')}</h1>
+      <h1 className="text-3xl font-semibold tracking-tight text-gray-900">{t('indexTitle')}</h1>
       <p className="text-sm text-gray-600">{t('indexDescription')}</p>
-      <ul className="bg-white rounded-lg shadow-sm border border-gray-100 divide-y">
+      <ul className="bg-card rounded-2xl shadow-sm border overflow-hidden divide-y">
         {SETTING_KEYS.map((key) => {
           const source = view[key]?.source ?? 'environment';
           return (
@@ -48,18 +48,18 @@ export default async function AdminSettingsIndexPage() {
           );
         })}
       </ul>
-      <section className="bg-white p-4 rounded-lg shadow-sm border border-gray-100 space-y-3">
+      <section className="bg-card p-5 rounded-2xl shadow-sm border space-y-3">
         <h2 className="text-lg font-semibold text-gray-900">{t('exportTitle')}</h2>
         <p className="text-sm text-gray-600">{t('exportDescription')}</p>
         <a
           href={EXPORT_URL}
           download
-          className="inline-flex items-center rounded-md border px-3 py-1.5 text-sm font-medium hover:bg-muted"
+          className="inline-flex items-center rounded-lg border px-3 py-2 text-sm font-medium hover:bg-muted"
         >
           {t('export')}
         </a>
       </section>
-      <section className="bg-white p-4 rounded-lg shadow-sm border border-gray-100">
+      <section className="bg-card p-5 rounded-2xl shadow-sm border">
         <h2 className="text-lg font-semibold text-gray-900 mb-2">{t('importTitle')}</h2>
         <ActionForm action={importSettingsAction} submitLabel={t('import')}>
           <textarea

@@ -1,0 +1,235 @@
+/*
+ * Cross-cutting polish that applies to every screen, written against theme tokens only
+ * (never a literal colour) so each theme restyles it.
+ */
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+  }
+  body {
+    min-height: 100vh;
+    background-image: var(--deco);
+    background-repeat: no-repeat;
+    background-attachment: fixed;
+    transition:
+      background-color 0.25s ease,
+      color 0.25s ease;
+  }
+  ::selection {
+    background: oklch(from var(--primary) l c h / 0.25);
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  /* Form controls */
+  input:not([type='checkbox'], [type='radio'], [type='hidden'], [type='file']),
+  select,
+  textarea {
+    background-color: var(--card);
+    border-color: var(--input);
+    color: var(--foreground);
+    border-radius: var(--radius-md);
+    transition:
+      border-color 0.15s ease,
+      box-shadow 0.15s ease,
+      background-color 0.15s ease;
+  }
+  input::placeholder,
+  textarea::placeholder {
+    color: color-mix(in oklch, var(--muted-foreground) 70%, transparent);
+  }
+  input:not([type='checkbox'], [type='radio'], [type='hidden']):hover,
+  select:hover,
+  textarea:hover {
+    border-color: color-mix(in oklch, var(--input), var(--foreground) 18%);
+  }
+  input:not([type='checkbox'], [type='radio'], [type='hidden']):focus,
+  select:focus,
+  textarea:focus {
+    outline: none;
+    border-color: var(--ring);
+    box-shadow: 0 0 0 3px oklch(from var(--ring) l c h / 0.22);
+  }
+  input[type='checkbox'],
+  input[type='radio'] {
+    accent-color: var(--primary);
+  }
+  :is(a, button, summary):focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+    border-radius: var(--radius-sm);
+  }
+
+  /* Tables */
+  table {
+    border-collapse: collapse;
+  }
+  th {
+    font-weight: 600;
+    letter-spacing: 0.01em;
+  }
+  tbody tr {
+    transition: background-color 0.12s ease;
+  }
+  tbody tr:hover {
+    background-color: color-mix(in oklch, var(--muted) 55%, transparent);
+  }
+
+  code,
+  pre,
+  kbd {
+    font-family: var(--font-mono), ui-monospace, monospace;
+  }
+  :not(pre) > code {
+    background: var(--muted);
+    border-radius: var(--radius-sm);
+    padding: 0.1em 0.35em;
+  }
+
+  details > summary {
+    list-style: none;
+  }
+  details > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  /* Disclosure chevron for content <details> (the menus are <details class="relative">). */
+  details:not(.relative) > summary::before {
+    content: '';
+    display: inline-block;
+    width: 0.4em;
+    height: 0.4em;
+    margin-right: 0.7em;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    opacity: 0.55;
+    transform: translateY(-0.1em) rotate(-45deg);
+    transition: transform 0.15s ease;
+  }
+  details[open]:not(.relative) > summary::before {
+    transform: translateY(-0.2em) rotate(45deg);
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in oklch, var(--muted-foreground) 40%, transparent) transparent;
+  }
+}
+
+@layer components {
+  /* Linked cards lift and take the brand colour on hover. */
+  a > .bg-card.border,
+  a > .border.bg-card {
+    transition:
+      border-color 0.15s ease,
+      box-shadow 0.2s ease,
+      transform 0.2s ease;
+  }
+  a:hover > .bg-card.border,
+  a:hover > .border.bg-card {
+    border-color: oklch(from var(--primary) l c h / 0.55);
+    box-shadow: var(--sh-md);
+    transform: translateY(-2px);
+  }
+
+  .glass {
+    background: var(--glass);
+    backdrop-filter: blur(14px) saturate(1.4);
+    -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  }
+
+  .gradient-text {
+    background-image: linear-gradient(
+      100deg,
+      var(--primary),
+      oklch(from var(--primary) l c calc(h + 55))
+    );
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .brand-tile {
+    background-image: linear-gradient(
+      135deg,
+      var(--primary),
+      oklch(from var(--primary) calc(l + 0.06) c calc(h + 50))
+    );
+    color: var(--primary-foreground);
+    box-shadow: 0 4px 14px -3px oklch(from var(--primary) l c h / 0.55);
+  }
+
+  .hero-panel {
+    color: white;
+    background-image:
+      radial-gradient(
+        40rem 28rem at 85% 10%,
+        oklch(0.6 var(--bc) calc(var(--bh) + 60) / 0.55),
+        transparent 60%
+      ),
+      radial-gradient(
+        34rem 26rem at 0% 100%,
+        oklch(0.32 var(--bc) calc(var(--bh) - 30) / 0.8),
+        transparent 60%
+      ),
+      linear-gradient(
+        145deg,
+        oklch(0.5 var(--bc) var(--bh)),
+        oklch(0.36 var(--bc) calc(var(--bh) + 35))
+      );
+  }
+  .hero-panel::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image:
+      linear-gradient(oklch(1 0 0 / 0.07) 1px, transparent 1px),
+      linear-gradient(90deg, oklch(1 0 0 / 0.07) 1px, transparent 1px);
+    background-size: 44px 44px;
+    mask-image: radial-gradient(ellipse at 30% 40%, black, transparent 75%);
+  }
+
+  .menu-pop {
+    animation: menu-pop 0.14s ease-out;
+    transform-origin: top right;
+    box-shadow: var(--sh-lg);
+  }
+}
+
+@keyframes menu-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.97);
+  }
+}
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  main > * {
+    animation: fade-up 0.4s ease-out both;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Centre page content under the (centred) header. */
+main > .container,
+main > div[class*='max-w-'] {
+  margin-inline: auto;
+  width: 100%;
+}

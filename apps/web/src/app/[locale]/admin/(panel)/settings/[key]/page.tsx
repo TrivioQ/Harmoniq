@@ -32,7 +32,7 @@ export default async function AdminSettingPage({ params }: { params: Promise<{ k
       <Link href="/admin/settings" className="text-sm text-indigo-700 hover:underline">
         ← {t('indexTitle')}
       </Link>
-      <h1 className="text-2xl font-bold text-gray-900">{t(`key_${key}`)}</h1>
+      <h1 className="text-3xl font-semibold tracking-tight text-gray-900">{t(`key_${key}`)}</h1>
       <p className="text-sm text-gray-600">{t(`keyHint_${key}`)}</p>
       <SettingSource settingKey={key} source={setting.source} />
       {ownPage ? (
@@ -40,7 +40,7 @@ export default async function AdminSettingPage({ params }: { params: Promise<{ k
           {t('edit')}
         </Link>
       ) : (
-        <section className="bg-white p-4 rounded-lg shadow-sm border border-gray-100">
+        <section className="bg-card p-5 rounded-2xl shadow-sm border">
           <ActionForm action={saveSettingJsonAction.bind(null, key)} submitLabel={t('save')}>
             <textarea
               name="value"
@@ -58,7 +58,7 @@ export default async function AdminSettingPage({ params }: { params: Promise<{ k
         {versions.length === 0 ? (
           <p className="text-sm text-gray-500">{t('noVersions')}</p>
         ) : (
-          <ul className="bg-white rounded-lg shadow-sm border border-gray-100 divide-y">
+          <ul className="bg-card rounded-2xl shadow-sm border overflow-hidden divide-y">
             {versions.map((v, i) => (
               <li key={v.version} className="p-4 text-sm">
                 <details>

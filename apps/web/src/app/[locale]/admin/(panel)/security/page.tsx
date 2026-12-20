@@ -5,7 +5,7 @@ import { getFormatter, getTranslations } from 'next-intl/server';
 import { Link } from '@/i18n/routing';
 import { adminApi } from '@/lib/adminApi';
 
-const card = 'bg-white p-4 rounded-lg shadow-sm border border-gray-100 space-y-2';
+const card = 'bg-card p-5 rounded-2xl shadow-sm border space-y-2';
 const PERIODS = ['1', '7', '30', '90'];
 
 function List({
@@ -50,13 +50,13 @@ export default async function AdminSecurityPage(props: {
   const when = (d: string | null) => (d ? format.dateTime(new Date(d), 'short') : '—');
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold text-gray-900">{t('title')}</h1>
+      <h1 className="text-3xl font-semibold tracking-tight text-gray-900">{t('title')}</h1>
       <nav className="flex gap-2 text-sm" aria-label={t('period')}>
         {PERIODS.map((p) => (
           <Link
             key={p}
             href={`/admin/security?days=${p}`}
-            className={`rounded-md border px-2 py-1 ${String(r.days) === p ? 'bg-indigo-50 text-indigo-700' : 'bg-white'}`}
+            className={`rounded-md border px-2 py-1 ${String(r.days) === p ? 'bg-indigo-50 text-indigo-700' : 'bg-card'}`}
           >
             {t('days', { count: Number(p) })}
           </Link>

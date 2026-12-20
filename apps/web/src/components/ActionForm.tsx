@@ -57,7 +57,7 @@ export function ActionForm({
           type="submit"
           disabled={pending || !!readOnly}
           title={readOnly ?? undefined}
-          className={`inline-flex items-center rounded-md px-3 py-1.5 text-sm font-medium disabled:opacity-50 ${buttonStyles[variant]}`}
+          className={`inline-flex h-9 items-center rounded-lg px-3.5 text-sm font-medium shadow-sm transition-colors disabled:opacity-50 ${buttonStyles[variant]}`}
         >
           {pending ? (pendingLabel ?? submitLabel) : submitLabel}
         </button>

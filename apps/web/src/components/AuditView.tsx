@@ -32,7 +32,7 @@ export function auditHref(base: string, query: AuditQuery) {
   return qs.size ? `${base}?${qs}` : base;
 }
 
-const input = 'rounded-md border px-3 py-1.5 text-sm bg-background';
+const input = 'rounded-lg border px-3 py-2 text-sm bg-background';
 
 /** Actor (email or id), action, date range and, in an organization, workspace. */
 export async function AuditFilters(props: {
@@ -93,7 +93,7 @@ export async function AuditFilters(props: {
         {t('to')}
         <input name="to" type="date" defaultValue={q.to} className={input} />
       </label>
-      <button type="submit" className="rounded-md border px-3 py-1.5 text-sm hover:bg-muted">
+      <button type="submit" className="rounded-lg border px-3 py-2 text-sm hover:bg-muted">
         {t('apply')}
       </button>
     </form>

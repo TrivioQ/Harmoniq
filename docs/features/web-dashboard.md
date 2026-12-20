@@ -38,6 +38,29 @@ The Web Dashboard is a Next.js App Router application that provides the primary 
 
 ## Change History
 
+### 2026-12-20 — Redesign: themes, sidebar shell, sign-up
+
+**Type:** feature
+**PR / Branch:** feat/dashboard-redesign-themes
+**Refs:** TAD-08, INST-13
+
+#### What changed
+
+- Themes: five colour themes (Aurora, Midnight, Meadow, Sunset, Nebula) chosen from a picker in every header and on the sign-in page, kept in a cookie so the server renders the right one. A theme is a few parameters in `src/styles/themes/<id>.css` plus an entry in `src/lib/themes.ts`; Tailwind's gray, indigo and status colours are mapped to theme variables, so every page follows the theme.
+- Workspace and organization pages use a sidebar: grouped pages with icons, the current workspace or organization as a switcher card, the theme picker, the account menu and a sign-out button. Tablets get an icon rail, phones a top bar with the pages as a row of chips. Approvals shows how many requests you can decide.
+- Workspace overview: stat cards (deploys over 30 days with a trend line for admins), a release pipeline of each module's active version per environment with its 24-hour health, the approvals waiting for you, and an activity timeline. Modules: a table on wide screens, cards on phones.
+- Sign in and the new `/auth/signup` share one screen; signing up is the first sign-in, so no new API. Signed-in visitors to either go home.
+- Instance admin: grouped navigation with icons (and a scrolling row on phones, which had none), and the sign-in methods page as switches with descriptions (INST-13). The other admin pages take the same cards, inputs and table headers.
+- The sans-serif font now loads (`--font-sans` referred to itself, so pages fell back to a serif).
+
+#### Why
+
+The dashboard looked like an unstyled template, had no dark mode or theming, and the admin panel and top navigation did not work on phones.
+
+#### Testing
+
+`tsc`, `eslint` and the web tests; every page checked in a headless browser at desktop, tablet and phone widths in light and dark themes. The sign-in methods form posts the same fields as before (checked in the browser).
+
 ### 2026-12-19 — Activity feed names the actor
 
 **Type:** bugfix

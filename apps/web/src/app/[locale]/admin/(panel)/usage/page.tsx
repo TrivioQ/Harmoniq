@@ -23,13 +23,13 @@ export default async function AdminUsagePage(props: {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <h1 className="text-2xl font-bold text-gray-900">{t('title')}</h1>
+        <h1 className="text-3xl font-semibold tracking-tight text-gray-900">{t('title')}</h1>
         <div className="flex items-center gap-3 text-sm">
           {['30', '90'].map((d) => (
             <Link
               key={d}
               href={`/admin/usage?days=${d}`}
-              className={`rounded-full border px-3 py-1 ${d === days ? 'bg-indigo-600 text-white' : 'bg-white'}`}
+              className={`rounded-full border px-3 py-1 ${d === days ? 'bg-indigo-600 text-white' : 'bg-card'}`}
             >
               {t('days', { days: d })}
             </Link>
@@ -51,9 +51,9 @@ export default async function AdminUsagePage(props: {
           days,
         })}
       </p>
-      <div className="bg-white rounded-lg shadow-sm border border-gray-100 overflow-x-auto">
+      <div className="bg-card rounded-2xl shadow-sm border overflow-x-auto">
         <table className="min-w-full divide-y divide-gray-200">
-          <thead className="bg-gray-50">
+          <thead className="bg-muted/50">
             <tr>
               <th className={th}>{t('workspace')}</th>
               <th className={th}>{t('plan')}</th>

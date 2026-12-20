@@ -6,7 +6,7 @@ import { ActionForm } from '@/components/ActionForm';
 import { adminApi } from '@/lib/adminApi';
 import { resetSettingAction, saveAnnouncementAction, saveMaintenanceAction } from '../actions';
 
-const input = 'block w-full rounded-md border px-3 py-1.5 text-sm';
+const input = 'block w-full rounded-lg border px-3 py-2 text-sm';
 /** An ISO time as a `datetime-local` value in UTC. */
 const local = (iso?: string) => (iso ? iso.slice(0, 16) : undefined);
 
@@ -19,9 +19,9 @@ export default async function AdminAnnouncementsPage() {
 
   return (
     <div className="space-y-6 max-w-3xl">
-      <h1 className="text-2xl font-bold text-gray-900">{t('title')}</h1>
+      <h1 className="text-3xl font-semibold tracking-tight text-gray-900">{t('title')}</h1>
 
-      <section className="bg-white p-4 rounded-lg shadow-sm border border-gray-100 space-y-3">
+      <section className="bg-card p-5 rounded-2xl shadow-sm border space-y-3">
         <h2 className="text-lg font-semibold text-gray-900">{t('announcement')}</h2>
         <p className="text-sm text-gray-600">{t('announcementHint')}</p>
         <ActionForm action={saveAnnouncementAction} submitLabel={t('publish')}>
@@ -77,7 +77,7 @@ export default async function AdminAnnouncementsPage() {
         )}
       </section>
 
-      <section className="bg-white p-4 rounded-lg shadow-sm border border-gray-100 space-y-3">
+      <section className="bg-card p-5 rounded-2xl shadow-sm border space-y-3">
         <h2 className="text-lg font-semibold text-gray-900">{t('maintenance')}</h2>
         <p className="text-sm text-gray-600">{t('maintenanceHint')}</p>
         {m && (

@@ -1,0 +1,206 @@
+/*
+ * Theme engine.
+ *
+ * A theme is a handful of parameters (see ./aurora.css). This file turns them into every
+ * colour the app uses, for light or dark mode:
+ *
+ *   --nh / --nc   neutral hue and chroma: the tint of backgrounds, borders and greys
+ *   --bh / --bc   brand hue and chroma: buttons, links, focus rings, active nav
+ *   --bl          brand lightness (0.5 to 0.62 reads well in light mode, 0.68 to 0.78 in dark)
+ *   --radius      corner roundness
+ *   --deco        optional page background decoration (any CSS background-image)
+ *
+ * The page markup uses Tailwind's gray-*, indigo-* and status colours (red, amber, green,
+ * blue). globals.css points those at the --pal-* variables below, so one theme re-colours
+ * every screen, including pages that never heard of themes.
+ */
+
+:root {
+  --nh: 270;
+  --nc: 0.012;
+  --bh: 276;
+  --bc: 0.19;
+  --bl: 0.53;
+  --radius: 0.75rem;
+}
+
+/* ───────── light ───────── */
+:root,
+:root[data-mode='light'] {
+  color-scheme: light;
+  --background: oklch(0.972 calc(var(--nc) * 0.7) var(--nh));
+  --foreground: oklch(0.21 calc(var(--nc) * 1.6) var(--nh));
+  --card: oklch(0.997 calc(var(--nc) * 0.25) var(--nh));
+  --card-foreground: var(--foreground);
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
+  --primary: oklch(var(--bl) var(--bc) var(--bh));
+  --primary-foreground: oklch(0.99 0.005 var(--bh));
+  --secondary: oklch(0.953 var(--nc) var(--nh));
+  --secondary-foreground: var(--foreground);
+  --muted: oklch(0.953 var(--nc) var(--nh));
+  --muted-foreground: oklch(0.5 calc(var(--nc) * 1.3) var(--nh));
+  --accent: oklch(0.953 0.035 var(--bh));
+  --accent-foreground: oklch(0.38 0.14 var(--bh));
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.915 var(--nc) var(--nh));
+  --input: oklch(0.87 var(--nc) var(--nh));
+  --ring: oklch(0.66 calc(var(--bc) * 0.9) var(--bh));
+  --sidebar: var(--card);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--accent);
+  --sidebar-accent-foreground: var(--accent-foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
+  --chart-1: oklch(0.62 0.19 var(--bh));
+  --chart-2: oklch(0.68 0.15 calc(var(--bh) + 60));
+  --chart-3: oklch(0.7 0.14 calc(var(--bh) + 150));
+  --chart-4: oklch(0.72 0.16 calc(var(--bh) + 220));
+  --chart-5: oklch(0.6 0.2 calc(var(--bh) + 300));
+
+  --shadow-color: oklch(0.3 0.05 var(--nh));
+  --sh-sm:
+    0 1px 2px oklch(from var(--shadow-color) l c h / 0.06),
+    0 1px 3px oklch(from var(--shadow-color) l c h / 0.05);
+  --sh-md:
+    0 4px 12px -2px oklch(from var(--shadow-color) l c h / 0.09),
+    0 2px 4px oklch(from var(--shadow-color) l c h / 0.04);
+  --sh-lg:
+    0 16px 36px -8px oklch(from var(--shadow-color) l c h / 0.16),
+    0 4px 10px oklch(from var(--shadow-color) l c h / 0.05);
+  --glass: oklch(from var(--background) l c h / 0.78);
+
+  /* Tailwind palette remap: neutrals */
+  --pal-gray-50: oklch(0.984 calc(var(--nc) * 0.5) var(--nh));
+  --pal-gray-100: oklch(0.962 calc(var(--nc) * 0.8) var(--nh));
+  --pal-gray-200: oklch(0.922 var(--nc) var(--nh));
+  --pal-gray-300: oklch(0.87 var(--nc) var(--nh));
+  --pal-gray-400: oklch(0.72 calc(var(--nc) * 1.1) var(--nh));
+  --pal-gray-500: oklch(0.52 calc(var(--nc) * 1.3) var(--nh));
+  --pal-gray-600: oklch(0.44 calc(var(--nc) * 1.4) var(--nh));
+  --pal-gray-700: oklch(0.37 calc(var(--nc) * 1.5) var(--nh));
+  --pal-gray-800: oklch(0.28 calc(var(--nc) * 1.6) var(--nh));
+  --pal-gray-900: oklch(0.21 calc(var(--nc) * 1.6) var(--nh));
+  /* brand (Tailwind's indigo) */
+  --pal-indigo-50: oklch(0.968 0.02 var(--bh));
+  --pal-indigo-100: oklch(0.94 0.04 var(--bh));
+  --pal-indigo-200: oklch(0.88 0.08 var(--bh));
+  --pal-indigo-500: oklch(0.63 var(--bc) var(--bh));
+  --pal-indigo-600: oklch(var(--bl) var(--bc) var(--bh));
+  --pal-indigo-700: oklch(calc(var(--bl) - 0.07) var(--bc) var(--bh));
+  --pal-indigo-900: oklch(0.33 0.12 var(--bh));
+  /* status colours keep Tailwind's light values */
+  --pal-red-50: oklch(0.971 0.013 17.38);
+  --pal-red-100: oklch(0.936 0.032 17.717);
+  --pal-red-200: oklch(0.885 0.062 18.334);
+  --pal-red-300: oklch(0.808 0.114 19.571);
+  --pal-red-500: oklch(0.637 0.237 25.331);
+  --pal-red-600: oklch(0.577 0.245 27.325);
+  --pal-red-700: oklch(0.505 0.213 27.518);
+  --pal-red-800: oklch(0.444 0.177 26.899);
+  --pal-red-900: oklch(0.396 0.141 25.723);
+  --pal-amber-50: oklch(0.987 0.022 95.277);
+  --pal-amber-100: oklch(0.962 0.059 95.617);
+  --pal-amber-200: oklch(0.924 0.12 95.746);
+  --pal-amber-300: oklch(0.879 0.169 91.605);
+  --pal-amber-500: oklch(0.769 0.188 70.08);
+  --pal-amber-600: oklch(0.666 0.179 58.318);
+  --pal-amber-700: oklch(0.555 0.163 48.998);
+  --pal-amber-800: oklch(0.473 0.137 46.201);
+  --pal-amber-900: oklch(0.414 0.112 45.904);
+  --pal-green-50: oklch(0.982 0.018 155.826);
+  --pal-green-100: oklch(0.962 0.044 156.743);
+  --pal-green-200: oklch(0.925 0.084 155.995);
+  --pal-green-300: oklch(0.871 0.15 154.449);
+  --pal-green-500: oklch(0.723 0.219 149.579);
+  --pal-green-600: oklch(0.627 0.194 149.214);
+  --pal-green-700: oklch(0.527 0.154 150.069);
+  --pal-green-800: oklch(0.448 0.119 151.328);
+  --pal-green-900: oklch(0.393 0.095 152.535);
+  --pal-blue-50: oklch(0.97 0.014 254.604);
+  --pal-blue-100: oklch(0.932 0.032 255.585);
+  --pal-blue-200: oklch(0.882 0.059 254.128);
+  --pal-blue-300: oklch(0.809 0.105 251.813);
+  --pal-blue-500: oklch(0.623 0.214 259.815);
+  --pal-blue-600: oklch(0.546 0.245 262.881);
+  --pal-blue-700: oklch(0.488 0.243 264.376);
+  --pal-blue-800: oklch(0.424 0.199 265.638);
+  --pal-blue-900: oklch(0.379 0.146 265.522);
+  --pal-violet-50: oklch(0.969 0.016 293.756);
+  --pal-violet-100: oklch(0.943 0.029 294.588);
+  --pal-violet-200: oklch(0.894 0.057 293.283);
+  --pal-violet-300: oklch(0.811 0.111 293.571);
+  --pal-violet-500: oklch(0.606 0.25 292.717);
+  --pal-violet-600: oklch(0.541 0.281 293.009);
+  --pal-violet-700: oklch(0.491 0.27 292.581);
+  --pal-violet-800: oklch(0.432 0.232 292.759);
+  --pal-violet-900: oklch(0.38 0.189 293.745);
+
+  --deco:
+    radial-gradient(
+      60rem 36rem at 8% -12%,
+      oklch(from var(--primary) l c h / 0.1),
+      transparent 62%
+    ),
+    radial-gradient(
+      48rem 30rem at 100% -6%,
+      oklch(0.8 0.1 calc(var(--bh) + 70) / 0.12),
+      transparent 60%
+    );
+}
+
+/* ───────── dark ───────── */
+:root[data-mode='dark'] {
+  color-scheme: dark;
+  --background: oklch(0.158 calc(var(--nc) * 1.1) var(--nh));
+  --foreground: oklch(0.955 calc(var(--nc) * 0.5) var(--nh));
+  --card: oklch(0.2 calc(var(--nc) * 1.1) var(--nh));
+  --popover: oklch(0.225 calc(var(--nc) * 1.1) var(--nh));
+  --primary: oklch(var(--bl) var(--bc) var(--bh));
+  --primary-foreground: oklch(0.16 0.03 var(--bh));
+  --secondary: oklch(0.26 calc(var(--nc) * 1.1) var(--nh));
+  --muted: oklch(0.255 calc(var(--nc) * 1.1) var(--nh));
+  --muted-foreground: oklch(0.72 calc(var(--nc) * 0.9) var(--nh));
+  --accent: oklch(0.3 0.06 var(--bh));
+  --accent-foreground: oklch(0.9 0.07 var(--bh));
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(0.98 0 0 / 0.09);
+  --input: oklch(0.98 0 0 / 0.14);
+  --ring: oklch(0.7 calc(var(--bc) * 0.9) var(--bh));
+  --shadow-color: oklch(0.05 0.02 var(--nh));
+  --sh-sm: 0 1px 2px oklch(from var(--shadow-color) l c h / 0.5);
+  --sh-md: 0 6px 16px -4px oklch(from var(--shadow-color) l c h / 0.55);
+  --sh-lg: 0 20px 44px -10px oklch(from var(--shadow-color) l c h / 0.7);
+
+  --pal-gray-50: oklch(0.235 calc(var(--nc) * 1.1) var(--nh));
+  --pal-gray-100: oklch(0.27 calc(var(--nc) * 1.1) var(--nh));
+  --pal-gray-200: oklch(0.32 calc(var(--nc) * 1.1) var(--nh));
+  --pal-gray-300: oklch(0.39 calc(var(--nc) * 1.1) var(--nh));
+  --pal-gray-400: oklch(0.56 calc(var(--nc) * 1.1) var(--nh));
+  --pal-gray-500: oklch(0.7 calc(var(--nc) * 0.9) var(--nh));
+  --pal-gray-600: oklch(0.77 calc(var(--nc) * 0.8) var(--nh));
+  --pal-gray-700: oklch(0.84 calc(var(--nc) * 0.7) var(--nh));
+  --pal-gray-800: oklch(0.9 calc(var(--nc) * 0.5) var(--nh));
+  --pal-gray-900: oklch(0.955 calc(var(--nc) * 0.5) var(--nh));
+  --pal-indigo-50: oklch(0.27 0.055 var(--bh));
+  --pal-indigo-100: oklch(0.31 0.075 var(--bh));
+  --pal-indigo-200: oklch(0.38 0.1 var(--bh));
+  --pal-indigo-500: oklch(0.66 var(--bc) var(--bh));
+  --pal-indigo-600: oklch(var(--bl) var(--bc) var(--bh));
+  --pal-indigo-700: oklch(0.8 0.13 var(--bh));
+  --pal-indigo-900: oklch(0.9 0.06 var(--bh));
+
+  --deco:
+    radial-gradient(
+      60rem 36rem at 8% -14%,
+      oklch(from var(--primary) l c h / 0.16),
+      transparent 62%
+    ),
+    radial-gradient(
+      48rem 30rem at 100% -6%,
+      oklch(0.55 0.15 calc(var(--bh) + 70) / 0.14),
+      transparent 60%
+    );
+}

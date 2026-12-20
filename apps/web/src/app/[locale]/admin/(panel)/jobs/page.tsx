@@ -23,13 +23,13 @@ export default async function AdminJobsPage(props: { searchParams: Promise<{ que
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold text-gray-900">{t('title')}</h1>
+      <h1 className="text-3xl font-semibold tracking-tight text-gray-900">{t('title')}</h1>
       {!queueRunning && (
         <p className="rounded-md bg-amber-50 p-3 text-sm text-amber-800">{t('notRunning')}</p>
       )}
-      <div className="bg-white rounded-lg shadow-sm border border-gray-100 overflow-x-auto">
+      <div className="bg-card rounded-2xl shadow-sm border overflow-x-auto">
         <table className="min-w-full divide-y divide-gray-200">
-          <thead className="bg-gray-50">
+          <thead className="bg-muted/50">
             <tr>
               <th className={th}>{t('queue')}</th>
               <th className={th}>{t('schedule')}</th>
@@ -92,7 +92,7 @@ export default async function AdminJobsPage(props: { searchParams: Promise<{ que
         {failed.length === 0 ? (
           <p className="text-sm text-gray-500">{t('noFailed')}</p>
         ) : (
-          <ul className="bg-white rounded-lg shadow-sm border border-gray-100 divide-y">
+          <ul className="bg-card rounded-2xl shadow-sm border overflow-hidden divide-y">
             {failed.map((j) => (
               <li key={j.id} className="p-3 text-sm flex items-start justify-between gap-4">
                 <div className="min-w-0">

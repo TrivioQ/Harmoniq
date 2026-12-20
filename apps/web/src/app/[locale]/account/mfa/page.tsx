@@ -41,7 +41,7 @@ export default async function MfaSetupPage() {
           <li>{t('step3')}</li>
         </ol>
         <div
-          className="w-[200px] rounded bg-white p-1"
+          className="w-[200px] rounded bg-card p-1"
           role="img"
           aria-label={t('qr')}
           // Generated here from our own otpauth URL: an SVG of rects, no scripts.

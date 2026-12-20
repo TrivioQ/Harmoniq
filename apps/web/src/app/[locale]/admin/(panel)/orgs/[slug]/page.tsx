@@ -16,7 +16,7 @@ import {
 import { PlanForm } from '../../PlanForm';
 import { SupportAccessPanel } from '../../SupportAccessPanel';
 
-const card = 'bg-white p-4 rounded-lg shadow-sm border border-gray-100 space-y-2';
+const card = 'bg-card p-5 rounded-2xl shadow-sm border space-y-2';
 const small = 'rounded-md border px-2 py-1 text-xs';
 
 /** INST-19: one organization: workspaces, members, plan, usage, SSO and domains. */
@@ -36,7 +36,7 @@ export default async function AdminOrgPage(props: { params: Promise<{ slug: stri
         ← {t('back')}
       </Link>
       <div>
-        <h1 className="text-2xl font-bold text-gray-900">{o.name}</h1>
+        <h1 className="text-3xl font-semibold tracking-tight text-gray-900">{o.name}</h1>
         <p className="text-sm text-gray-500">
           {o.slug} · {t('created', { date: when(o.createdAt) })}
         </p>

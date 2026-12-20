@@ -15,10 +15,10 @@ export default async function AdminSetupPage() {
   ).catch(() => null);
 
   return (
-    <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
-      <div className="w-full max-w-lg bg-white p-8 rounded-xl shadow-lg border border-gray-100">
+    <div className="min-h-screen flex items-center justify-center p-4">
+      <div className="w-full max-w-lg bg-card p-8 rounded-xl shadow-lg border border-gray-100">
         <div className="text-center mb-6">
-          <h1 className="text-2xl font-bold text-gray-900">{t('title')}</h1>
+          <h1 className="text-3xl font-semibold tracking-tight text-gray-900">{t('title')}</h1>
           <p className="text-gray-500 mt-2 text-sm">{t('description')}</p>
         </div>
         {status && !status.needed ? (

@@ -5,7 +5,7 @@ import { getFormatter, getTranslations } from 'next-intl/server';
 import { Link } from '@/i18n/routing';
 import { adminApi, type Check } from '@/lib/adminApi';
 
-const card = 'bg-white p-5 rounded-lg shadow-sm border border-gray-100 space-y-1';
+const card = 'bg-card p-5 rounded-2xl shadow-sm border space-y-1';
 
 function Status({ check, label, detail }: { check: Check; label: string; detail?: string }) {
   return (
@@ -48,7 +48,7 @@ export default async function AdminHealthPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold text-gray-900">{t('title')}</h1>
+      <h1 className="text-3xl font-semibold tracking-tight text-gray-900">{t('title')}</h1>
       <p className={`text-sm ${status === 'ok' ? 'text-green-700' : 'text-red-700'}`}>
         {status === 'ok' ? t('ok') : t('degraded')}
       </p>
