@@ -3,7 +3,7 @@
 
 import { notFound, redirect } from 'next/navigation';
 import { Link } from '@/i18n/routing';
-import { Breadcrumbs, ContextSwitcher, UserMenu, type ShellContext } from '@/components/AppShell';
+import { SidebarShell, type ShellContext } from '@/components/AppShell';
 import { getFormatter, getTranslations } from 'next-intl/server';
 import { getMe } from '@/lib/registry';
 import { workspaceApi } from '@/lib/workspaceApi';
@@ -16,6 +16,7 @@ export default async function WorkspaceLayout(props: {
   params: Promise<{ workspaceSlug: string }>;
 }) {
   const t = await getTranslations('WorkspaceLayout');
+  const s = await getTranslations('Shell');
   const format = await getFormatter();
   const params = await props.params;
   const me = await getMe();
@@ -70,72 +71,67 @@ export default async function WorkspaceLayout(props: {
     ...(org && { org: { slug: org.slug, name: org.name } }),
   };
 
+  // Approvals you could decide now, as a count beside "Approvals".
+  const waiting = await workspaceApi
+    .approvals(workspace.slug)
+    .then((r) => r.requests.filter((a) => a.status === 'pending_approval' && a.canDecide).length)
+    .catch(() => 0);
+  const base = `/w/${workspace.slug}`;
+  const banner = 'px-4 py-2 text-sm md:px-8';
+
   return (
-    <div className="min-h-screen flex flex-col">
-      <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-        <div className="container flex h-14 items-center px-4 md:px-8">
-          <div className="flex flex-1 items-center gap-4 min-w-0">
-            <Breadcrumbs context={context} />
-          </div>
-          <nav className="flex flex-wrap items-center gap-x-6 gap-y-1 text-sm font-medium">
-            <Link href={`/w/${workspace.slug}`} className="hover:text-primary">
-              {t('overview')}
-            </Link>
-            <Link href={`/w/${workspace.slug}/modules`} className="hover:text-primary">
-              {t('modules')}
-            </Link>
-            <Link href={`/w/${workspace.slug}/environments`} className="hover:text-primary">
-              {t('environments')}
-            </Link>
-            <Link href={`/w/${workspace.slug}/approvals`} className="hover:text-primary">
-              {t('approvals')}
-            </Link>
-            <Link href={`/w/${workspace.slug}/scheduled`} className="hover:text-primary">
-              {t('scheduled')}
-            </Link>
-            <Link href={`/w/${workspace.slug}/audit`} className="hover:text-primary">
-              {t('audit')}
-            </Link>
-            <Link href={`/w/${workspace.slug}/quickstart`} className="hover:text-primary">
-              {t('quickstart')}
-            </Link>
-            <Link
-              href={`/w/${workspace.slug}/settings`}
-              className="hover:text-primary text-muted-foreground"
-            >
-              {t('settings')}
-            </Link>
-            <ContextSwitcher me={me} context={context} />
-            <UserMenu me={me} />
-          </nav>
-        </div>
-      </header>
-      {near.length > 0 && (
-        <div role="status" className="bg-amber-50 text-amber-900 text-sm px-4 md:px-8 py-2">
-          {t('quotaWarning', {
-            quotas: near.map((q) => t(`quotaName.${q.quota}`)).join(', '),
-          })}{' '}
-          <Link href={`/w/${workspace.slug}/settings`} className="underline">
-            {t('quotaDetails')}
-          </Link>
-        </div>
-      )}
-      <SupportBanner grants={support} />
-      {supportMode && (
-        <div role="status" className="bg-blue-50 text-blue-900 text-sm px-4 md:px-8 py-2">
-          {myGrant
-            ? t('supportView', { until: format.dateTime(new Date(myGrant.expiresAt), 'short') })
-            : t('supportViewShort')}
-        </div>
-      )}
-      {suspended && (
-        <div role="status" className="bg-amber-50 text-amber-900 text-sm px-4 md:px-8 py-2">
-          {t('suspended')}
-        </div>
-      )}
-      <main className="flex-1 bg-muted/20">
-        <ReadOnly reason={supportMode ? t('supportReadOnly') : null}>{props.children}</ReadOnly>
-      </main>
-    </div>
+    <SidebarShell
+      context={context}
+      me={me}
+      sections={[
+        {
+          title: s('sectionWorkspace'),
+          items: [
+            { href: base, label: t('overview'), icon: 'overview', exact: true },
+            { href: `${base}/modules`, label: t('modules'), icon: 'modules' },
+            { href: `${base}/environments`, label: t('environments'), icon: 'environments' },
+            { href: `${base}/approvals`, label: t('approvals'), icon: 'approvals', badge: waiting },
+            { href: `${base}/scheduled`, label: t('scheduled'), icon: 'scheduled' },
+            { href: `${base}/audit`, label: t('audit'), icon: 'audit' },
+          ],
+        },
+        {
+          title: s('sectionConfigure'),
+          items: [
+            { href: `${base}/quickstart`, label: t('quickstart'), icon: 'quickstart' },
+            { href: `${base}/settings`, label: t('settings'), icon: 'settings' },
+          ],
+        },
+      ]}
+      banners={
+        <>
+          {near.length > 0 && (
+            <div role="status" className={`${banner} bg-amber-50 text-amber-900`}>
+              {t('quotaWarning', {
+                quotas: near.map((q) => t(`quotaName.${q.quota}`)).join(', '),
+              })}{' '}
+              <Link href={`${base}/settings`} className="underline">
+                {t('quotaDetails')}
+              </Link>
+            </div>
+          )}
+          <SupportBanner grants={support} />
+          {supportMode && (
+            <div role="status" className={`${banner} bg-blue-50 text-blue-900`}>
+              {myGrant
+                ? t('supportView', { until: format.dateTime(new Date(myGrant.expiresAt), 'short') })
+                : t('supportViewShort')}
+            </div>
+          )}
+          {suspended && (
+            <div role="status" className={`${banner} bg-amber-50 text-amber-900`}>
+              {t('suspended')}
+            </div>
+          )}
+        </>
+      }
+    >
+      <ReadOnly reason={supportMode ? t('supportReadOnly') : null}>{props.children}</ReadOnly>
+    </SidebarShell>
   );
 }

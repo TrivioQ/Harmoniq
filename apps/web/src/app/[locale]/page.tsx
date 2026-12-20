@@ -14,6 +14,8 @@ import {
 import { authedFetch } from '@/lib/registry';
 import { getFormatter, getTranslations } from 'next-intl/server';
 import { getMe } from '@/lib/registry';
+import { Breadcrumbs, ThemeMenu, UserMenu } from '@/components/AppShell';
+import { Building2, ChevronRight } from 'lucide-react';
 
 export default async function WorkspaceSelector() {
   const t = await getTranslations('WorkspaceSelector');
@@ -34,11 +36,22 @@ export default async function WorkspaceSelector() {
   }>('/api/transfers').catch(() => ({ incoming: [] }));
 
   return (
-    <div className="flex flex-col min-h-screen items-center p-6 md:p-24 bg-muted/30">
-      <div className="w-full max-w-2xl space-y-8">
+    <div className="flex flex-col min-h-screen">
+      <header className="glass sticky top-0 z-50 border-b">
+        <div className="mx-auto flex h-14 max-w-4xl items-center gap-3 px-4 md:px-8">
+          <div className="flex-1 min-w-0">
+            <Breadcrumbs context={{ kind: 'admin' }} />
+          </div>
+          <ThemeMenu />
+          <UserMenu me={me} />
+        </div>
+      </header>
+      <main className="w-full max-w-4xl mx-auto space-y-10 p-6 md:p-10 md:pt-14">
         <div>
-          <h1 className="text-3xl font-semibold tracking-tight">{t('title')}</h1>
-          <p className="text-muted-foreground mt-2">{t('description')}</p>
+          <h1 className="text-4xl font-semibold tracking-tight">
+            <span className="gradient-text">{t('title')}</span>
+          </h1>
+          <p className="text-muted-foreground mt-3 text-lg">{t('description')}</p>
         </div>
 
         {organizations.length > 0 && (
@@ -47,11 +60,17 @@ export default async function WorkspaceSelector() {
             <div className="grid gap-2 sm:grid-cols-2">
               {organizations.map((org) => (
                 <Link key={org.slug} href={`/orgs/${org.slug}`}>
-                  <div className="p-4 border rounded-xl bg-card hover:border-primary transition-colors shadow-sm">
-                    <h3 className="font-medium">{org.name}</h3>
-                    <p className="text-xs text-muted-foreground">
-                      {org.role === 'org_admin' ? t('orgAdmin') : t('orgMember')}
-                    </p>
+                  <div className="flex items-center gap-3 p-4 border rounded-xl bg-card shadow-sm">
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-foreground">
+                      <Building2 className="size-5" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <h3 className="font-medium truncate">{org.name}</h3>
+                      <p className="text-xs text-muted-foreground">
+                        {org.role === 'org_admin' ? t('orgAdmin') : t('orgMember')}
+                      </p>
+                    </div>
+                    <ChevronRight className="size-4 text-muted-foreground" />
                   </div>
                 </Link>
               ))}
@@ -59,21 +78,27 @@ export default async function WorkspaceSelector() {
           </div>
         )}
 
-        <div className="grid gap-4">
+        <div className="grid gap-3 sm:grid-cols-2">
           {workspaces.map((ws) => (
             <Link key={ws.slug} href={`/w/${ws.slug}`}>
-              <div className="p-6 border rounded-xl bg-card hover:border-primary transition-colors cursor-pointer shadow-sm">
-                <h3 className="font-medium text-lg">{ws.name}</h3>
-                <p className="text-sm text-muted-foreground">
-                  {ws.slug}
-                  {ws.organization &&
-                    ` · ${organizations.find((o) => o.slug === ws.organization)?.name ?? ws.organization}`}
-                </p>
+              <div className="flex items-center gap-4 p-5 border rounded-xl bg-card cursor-pointer shadow-sm">
+                <span className="brand-tile flex size-11 shrink-0 items-center justify-center rounded-xl text-lg font-semibold">
+                  {ws.name.slice(0, 1).toUpperCase()}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <h3 className="font-medium text-lg truncate">{ws.name}</h3>
+                  <p className="text-sm text-muted-foreground truncate">
+                    {ws.slug}
+                    {ws.organization &&
+                      ` · ${organizations.find((o) => o.slug === ws.organization)?.name ?? ws.organization}`}
+                  </p>
+                </div>
+                <ChevronRight className="size-5 text-muted-foreground" />
               </div>
             </Link>
           ))}
           {workspaces.length === 0 && (
-            <div className="p-8 border border-dashed rounded-xl text-center">
+            <div className="sm:col-span-2 p-10 border-2 border-dashed rounded-2xl text-center bg-card/50">
               <p className="text-muted-foreground">{t('noWorkspaces')}</p>
             </div>
           )}
@@ -138,7 +163,7 @@ export default async function WorkspaceSelector() {
           </div>
         )}
 
-        <div className="rounded-xl border bg-card p-6 space-y-3">
+        <div className="rounded-2xl border bg-card p-6 space-y-3 shadow-sm">
           <h2 className="font-semibold">{t('createWorkspace')}</h2>
           <ActionForm
             action={createWorkspaceAction}
@@ -150,7 +175,7 @@ export default async function WorkspaceSelector() {
               required
               placeholder="Acme Corp"
               aria-label={t('name')}
-              className="rounded-md border px-3 py-1.5 text-sm"
+              className="rounded-lg border px-3 py-2 text-sm"
             />
             <input
               name="slug"
@@ -158,7 +183,7 @@ export default async function WorkspaceSelector() {
               pattern="[a-z0-9]([a-z0-9-]*[a-z0-9])?"
               placeholder="acme-corp"
               aria-label={t('slug')}
-              className="rounded-md border px-3 py-1.5 text-sm font-mono"
+              className="rounded-lg border px-3 py-2 text-sm font-mono"
             />
             <label className="flex basis-full items-center gap-2 text-sm text-muted-foreground">
               <input type="checkbox" name="defaultHostApp" defaultChecked />
@@ -167,7 +192,7 @@ export default async function WorkspaceSelector() {
           </ActionForm>
         </div>
 
-        <details className="rounded-xl border bg-card p-6">
+        <details className="rounded-2xl border bg-card p-6 shadow-sm">
           <summary className="cursor-pointer font-semibold">{t('createOrg')}</summary>
           <p className="text-sm text-muted-foreground mt-2">{t('createOrgHint')}</p>
           <ActionForm
@@ -180,7 +205,7 @@ export default async function WorkspaceSelector() {
               required
               placeholder="Acme"
               aria-label={t('name')}
-              className="rounded-md border px-3 py-1.5 text-sm"
+              className="rounded-lg border px-3 py-2 text-sm"
             />
             <input
               name="slug"
@@ -188,11 +213,11 @@ export default async function WorkspaceSelector() {
               pattern="[a-z0-9]([a-z0-9-]*[a-z0-9])?"
               placeholder="acme"
               aria-label={t('slug')}
-              className="rounded-md border px-3 py-1.5 text-sm font-mono"
+              className="rounded-lg border px-3 py-2 text-sm font-mono"
             />
           </ActionForm>
         </details>
-      </div>
+      </main>
     </div>
   );
 }

@@ -3,8 +3,8 @@
 
 import { notFound, redirect } from 'next/navigation';
 import { getFormatter, getTranslations } from 'next-intl/server';
-import { Link } from '@/i18n/routing';
-import { Breadcrumbs, ContextSwitcher, UserMenu } from '@/components/AppShell';
+import { SidebarShell } from '@/components/AppShell';
+import type { SideNavSection } from '@/components/SideNav';
 import { getMe } from '@/lib/registry';
 import { orgApi } from '@/lib/orgApi';
 import { SupportBanner } from '@/components/SupportBanner';
@@ -16,6 +16,7 @@ export default async function OrgLayout(props: {
   params: Promise<{ orgSlug: string }>;
 }) {
   const t = await getTranslations('OrgLayout');
+  const s = await getTranslations('Shell');
   const format = await getFormatter();
   const { orgSlug } = await props.params;
   const me = await getMe();
@@ -42,86 +43,57 @@ export default async function OrgLayout(props: {
     ? home?.supportAccess?.find((g) => g.admin === me.user.email)
     : undefined;
 
+  type Item = SideNavSection['items'][number];
+  const when = (ok: boolean, item: Item) => (ok ? [item] : []);
+
   return (
-    <div className="min-h-screen flex flex-col">
-      <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-        <div className="container flex h-14 items-center px-4 md:px-8">
-          <div className="flex flex-1 items-center gap-4 min-w-0">
-            <Breadcrumbs context={{ kind: 'org', slug: org.slug, name: org.name }} />
-          </div>
-          <nav className="flex flex-wrap items-center gap-x-6 gap-y-1 text-sm font-medium">
-            <Link href={base} className="hover:text-primary">
-              {t('overview')}
-            </Link>
-            <Link href={`${base}/catalog`} className="hover:text-primary">
-              {t('catalog')}
-            </Link>
-            {reader && (
-              <Link href={`${base}/audit`} className="hover:text-primary">
-                {t('audit')}
-              </Link>
-            )}
-            {reader && (
-              <Link href={`${base}/people`} className="hover:text-primary">
-                {t('people')}
-              </Link>
-            )}
-            <Link href={`${base}/members`} className="hover:text-primary">
-              {t('members')}
-            </Link>
-            {manage && (
-              <Link href={`${base}/keys`} className="hover:text-primary">
-                {t('keys')}
-              </Link>
-            )}
-            {manage && (
-              <Link href={`${base}/sso`} className="hover:text-primary">
-                {t('sso')}
-              </Link>
-            )}
-            {manage && (
-              <Link href={`${base}/provisioning`} className="hover:text-primary">
-                {t('provisioning')}
-              </Link>
-            )}
-            {billing && (
-              <Link href={`${base}/usage`} className="hover:text-primary">
-                {t('usage')}
-              </Link>
-            )}
-            {reader && (
-              <Link href={`${base}/policies`} className="hover:text-primary">
-                {t('policies')}
-              </Link>
-            )}
-            {manage && (
-              <Link href={`${base}/integrations`} className="hover:text-primary">
-                {t('integrations')}
-              </Link>
-            )}
-            {manage && (
-              <Link href={`${base}/settings`} className="hover:text-primary">
-                {t('settings')}
-              </Link>
-            )}
-            <ContextSwitcher me={me} context={{ kind: 'org', slug: org.slug, name: org.name }} />
-            <UserMenu me={me} />
-          </nav>
-        </div>
-      </header>
-      {admin && <SupportBanner grants={home?.supportAccess} />}
-      {supportMode && (
-        <div role="status" className="bg-blue-50 text-blue-900 text-sm px-4 md:px-8 py-2">
-          {myGrant
-            ? t('supportView', { until: format.dateTime(new Date(myGrant.expiresAt), 'short') })
-            : t('supportViewShort')}
-        </div>
-      )}
-      <main className="flex-1 bg-muted/20">
-        <ReadOnly reason={supportMode ? t('supportReadOnly') : null}>
-          <div className="p-6 md:p-8 space-y-6 max-w-6xl">{props.children}</div>
-        </ReadOnly>
-      </main>
-    </div>
+    <SidebarShell
+      context={{ kind: 'org', slug: org.slug, name: org.name }}
+      me={me}
+      sections={[
+        {
+          title: s('sectionOrganization'),
+          items: [
+            { href: base, label: t('overview'), icon: 'overview', exact: true },
+            { href: `${base}/catalog`, label: t('catalog'), icon: 'catalog' },
+            ...when(reader, { href: `${base}/audit`, label: t('audit'), icon: 'audit' }),
+            ...when(reader, { href: `${base}/people`, label: t('people'), icon: 'people' }),
+            { href: `${base}/members`, label: t('members'), icon: 'members' },
+            ...when(billing, { href: `${base}/usage`, label: t('usage'), icon: 'usage' }),
+            ...when(reader, { href: `${base}/policies`, label: t('policies'), icon: 'policies' }),
+          ],
+        },
+        ...(manage
+          ? [
+              {
+                title: s('sectionManage'),
+                items: [
+                  { href: `${base}/keys`, label: t('keys'), icon: 'keys' },
+                  { href: `${base}/sso`, label: t('sso'), icon: 'sso' },
+                  { href: `${base}/provisioning`, label: t('provisioning'), icon: 'provisioning' },
+                  { href: `${base}/integrations`, label: t('integrations'), icon: 'integrations' },
+                  { href: `${base}/settings`, label: t('settings'), icon: 'settings' },
+                ] satisfies Item[],
+              },
+            ]
+          : []),
+      ]}
+      banners={
+        <>
+          {admin && <SupportBanner grants={home?.supportAccess} />}
+          {supportMode && (
+            <div role="status" className="bg-blue-50 px-4 py-2 text-sm text-blue-900 md:px-8">
+              {myGrant
+                ? t('supportView', { until: format.dateTime(new Date(myGrant.expiresAt), 'short') })
+                : t('supportViewShort')}
+            </div>
+          )}
+        </>
+      }
+    >
+      <ReadOnly reason={supportMode ? t('supportReadOnly') : null}>
+        <div className="mx-auto max-w-6xl space-y-6 p-6 md:p-8">{props.children}</div>
+      </ReadOnly>
+    </SidebarShell>
   );
 }

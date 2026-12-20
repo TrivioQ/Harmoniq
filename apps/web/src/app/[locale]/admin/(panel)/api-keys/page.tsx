@@ -15,9 +15,9 @@ export default async function AdminApiKeysPage() {
 
   return (
     <div className="space-y-6 max-w-3xl">
-      <h1 className="text-2xl font-bold text-gray-900">{t('title')}</h1>
+      <h1 className="text-3xl font-semibold tracking-tight text-gray-900">{t('title')}</h1>
       <p className="text-sm text-gray-600">{t('description')}</p>
-      <section className="bg-white p-4 rounded-lg shadow-sm border border-gray-100">
+      <section className="bg-card p-5 rounded-2xl shadow-sm border">
         <ActionForm
           action={createInstanceKeyAction}
           submitLabel={t('create')}
@@ -31,7 +31,7 @@ export default async function AdminApiKeysPage() {
               required
               maxLength={100}
               placeholder="terraform"
-              className="rounded-md border px-3 py-1.5 text-sm w-48"
+              className="rounded-lg border px-3 py-2 text-sm w-48"
             />
           </label>
           <label className="text-sm space-y-1">
@@ -43,14 +43,14 @@ export default async function AdminApiKeysPage() {
           </label>
           <label className="text-sm space-y-1">
             <span className="block">{t('expires')}</span>
-            <input name="expiresAt" type="date" className="rounded-md border px-3 py-1.5 text-sm" />
+            <input name="expiresAt" type="date" className="rounded-lg border px-3 py-2 text-sm" />
           </label>
         </ActionForm>
       </section>
       {keys.length === 0 ? (
         <p className="text-sm text-gray-500">{t('none')}</p>
       ) : (
-        <ul className="bg-white rounded-lg shadow-sm border border-gray-100 divide-y">
+        <ul className="bg-card rounded-2xl shadow-sm border overflow-hidden divide-y">
           {keys.map((k) => (
             <li key={k.id} className="p-4 flex items-center justify-between gap-4">
               <div className={k.revokedAt ? 'opacity-60' : ''}>

@@ -7,6 +7,8 @@ import '../globals.css';
 import { NextIntlClientProvider } from 'next-intl';
 import { getMessages } from 'next-intl/server';
 import { notFound } from 'next/navigation';
+import { cookies } from 'next/headers';
+import { THEME_COOKIE, resolveTheme } from '@/lib/themes';
 import { routing } from '../../i18n/routing';
 import { getBranding } from '@/lib/branding';
 import { InstanceBanner } from '@/components/InstanceBanner';
@@ -43,10 +45,15 @@ export default async function RootLayout({
 
   const messages = await getMessages();
   const { accentColor } = await getBranding();
+  // The visitor's colour theme (a cookie set by the theme switcher).
+  const theme = resolveTheme((await cookies()).get(THEME_COOKIE)?.value);
 
   return (
     <html
       lang={locale}
+      data-theme={theme.id}
+      data-mode={theme.mode}
+      suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body

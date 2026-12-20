@@ -1,0 +1,13 @@
+/*
+ * Add a theme in three steps:
+ *   1. Copy ./aurora.css to ./<id>.css and change the parameters (see _tokens.css).
+ *   2. Import it below.
+ *   3. Register it in src/lib/themes.ts (id, label, mode, swatch).
+ */
+@import './_tokens.css';
+@import './_status-dark.css';
+@import './aurora.css';
+@import './midnight.css';
+@import './meadow.css';
+@import './sunset.css';
+@import './nebula.css';

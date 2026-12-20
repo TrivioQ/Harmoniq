@@ -8,7 +8,7 @@ import { EMAIL_TEMPLATES, adminApi } from '@/lib/adminApi';
 import { saveEmailTemplatesAction, saveSettingAction, testEmailAction } from '../actions';
 import { SettingSource } from '../SettingSource';
 
-const input = 'block w-full rounded-md border px-3 py-1.5 text-sm';
+const input = 'block w-full rounded-lg border px-3 py-2 text-sm';
 
 /** INST-12, INST-38: outbound email, the delivery log and the templates' wording. */
 export default async function AdminEmailPage(props: {
@@ -37,13 +37,13 @@ export default async function AdminEmailPage(props: {
 
   return (
     <div className="space-y-6 max-w-3xl">
-      <h1 className="text-2xl font-bold text-gray-900">{t('emailTitle')}</h1>
+      <h1 className="text-3xl font-semibold tracking-tight text-gray-900">{t('emailTitle')}</h1>
       <p className="text-sm text-gray-600">{t('emailDescription')}</p>
       <SettingSource settingKey="email" source={email.source} />
       {email.source === 'environment' && v.smtpUrl && (
         <p className="text-xs text-gray-500">{t('emailFromEnv')}</p>
       )}
-      <section className="bg-white p-4 rounded-lg shadow-sm border border-gray-100">
+      <section className="bg-card p-5 rounded-2xl shadow-sm border">
         <ActionForm
           action={saveSettingAction.bind(null, 'email')}
           submitLabel={t('save')}
@@ -88,7 +88,7 @@ export default async function AdminEmailPage(props: {
         <ActionForm
           action={saveEmailTemplatesAction.bind(null, EMAIL_TEMPLATES)}
           submitLabel={t('save')}
-          className="space-y-3 bg-white p-4 rounded-lg shadow-sm border border-gray-100"
+          className="space-y-3 bg-card p-5 rounded-2xl shadow-sm border"
         >
           {EMAIL_TEMPLATES.map((name) => (
             <fieldset key={name} className="grid gap-2 sm:grid-cols-2 border-t pt-3 first:border-0">
@@ -124,7 +124,7 @@ export default async function AdminEmailPage(props: {
             defaultValue={q.to}
             placeholder={tl('recipient')}
             aria-label={tl('recipient')}
-            className="rounded-md border px-3 py-1.5 text-sm w-64"
+            className="rounded-lg border px-3 py-2 text-sm w-64"
           />
           <select
             name="status"
@@ -136,12 +136,12 @@ export default async function AdminEmailPage(props: {
             <option value="sent">{tl('sent')}</option>
             <option value="failed">{tl('failed')}</option>
           </select>
-          <button className="rounded-md border px-3 py-1.5 text-sm bg-white">{tl('filter')}</button>
+          <button className="rounded-lg border px-3 py-2 text-sm bg-card">{tl('filter')}</button>
         </form>
         {log.deliveries.length === 0 ? (
           <p className="text-sm text-gray-500">{tl('empty')}</p>
         ) : (
-          <table className="w-full bg-white rounded-lg shadow-sm border border-gray-100 text-sm">
+          <table className="w-full bg-card rounded-2xl shadow-sm border overflow-hidden text-sm">
             <tbody>
               {log.deliveries.map((d) => (
                 <tr key={d.id} className="border-t align-top">

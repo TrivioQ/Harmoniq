@@ -7,7 +7,7 @@ import { adminApi } from '@/lib/adminApi';
 import { saveSettingAction, testStorageAction } from '../actions';
 import { SettingSource } from '../SettingSource';
 
-const input = 'block w-full rounded-md border px-3 py-1.5 text-sm';
+const input = 'block w-full rounded-lg border px-3 py-2 text-sm';
 
 function Field(props: React.InputHTMLAttributes<HTMLInputElement> & { label: string }) {
   const { label, ...rest } = props;
@@ -30,10 +30,10 @@ export default async function AdminStoragePage() {
 
   return (
     <div className="space-y-6 max-w-3xl">
-      <h1 className="text-2xl font-bold text-gray-900">{t('storageTitle')}</h1>
+      <h1 className="text-3xl font-semibold tracking-tight text-gray-900">{t('storageTitle')}</h1>
       <p className="text-sm text-gray-600">{t('storageDescription')}</p>
       <SettingSource settingKey="storage" source={storage.source} />
-      <section className="bg-white p-4 rounded-lg shadow-sm border border-gray-100">
+      <section className="bg-card p-5 rounded-2xl shadow-sm border">
         <ActionForm
           action={saveSettingAction.bind(null, 'storage')}
           submitLabel={t('storageSave')}

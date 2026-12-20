@@ -42,7 +42,7 @@ export default async function AdminWorkspacesPage(props: {
       name={name}
       defaultValue={filters[name] ?? ''}
       aria-label={t(`filter_${name}`)}
-      className="rounded-md border px-2 py-1.5 text-sm bg-white"
+      className="rounded-md border px-2 py-1.5 text-sm bg-card"
     >
       {options.map(([value, label]) => (
         <option key={value} value={value}>
@@ -54,14 +54,14 @@ export default async function AdminWorkspacesPage(props: {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold text-gray-900">{t('title')}</h1>
+      <h1 className="text-3xl font-semibold tracking-tight text-gray-900">{t('title')}</h1>
       <form className="flex flex-wrap gap-2">
         <input
           name="query"
           defaultValue={filters.query}
           placeholder={t('search')}
           aria-label={t('search')}
-          className="rounded-md border px-3 py-1.5 text-sm w-64"
+          className="rounded-lg border px-3 py-2 text-sm w-64"
         />
         {select('status', [
           ['', t('anyStatus')],
@@ -80,7 +80,7 @@ export default async function AdminWorkspacesPage(props: {
           defaultValue={filters.org}
           placeholder={t('orgFilter')}
           aria-label={t('filter_org')}
-          className="rounded-md border px-3 py-1.5 text-sm w-40"
+          className="rounded-lg border px-3 py-2 text-sm w-40"
         />
         <input
           name="inactiveDays"
@@ -89,7 +89,7 @@ export default async function AdminWorkspacesPage(props: {
           defaultValue={filters.inactiveDays}
           placeholder={t('inactiveDays')}
           aria-label={t('filter_inactiveDays')}
-          className="rounded-md border px-3 py-1.5 text-sm w-44"
+          className="rounded-lg border px-3 py-2 text-sm w-44"
         />
         {select('sort', [
           ['', t('sortCreated')],
@@ -97,13 +97,11 @@ export default async function AdminWorkspacesPage(props: {
           ['lastDeploy', t('sortLastDeploy')],
           ['storage', t('sortStorage')],
         ])}
-        <button className="rounded-md border px-3 py-1.5 text-sm bg-white">
-          {t('searchButton')}
-        </button>
+        <button className="rounded-lg border px-3 py-2 text-sm bg-card">{t('searchButton')}</button>
         <a
           href={`${EXPORT_URL}?${qs({ ...filters, kind: 'workspaces' })}`}
           download
-          className="rounded-md border px-3 py-1.5 text-sm bg-white"
+          className="rounded-lg border px-3 py-2 text-sm bg-card"
         >
           {t('exportCsv')}
         </a>
@@ -112,9 +110,9 @@ export default async function AdminWorkspacesPage(props: {
         <p className="text-xs text-gray-500">{t('total', { count: total })}</p>
       )}
 
-      <div className="bg-white rounded-lg shadow-sm border border-gray-100 overflow-x-auto">
+      <div className="bg-card rounded-2xl shadow-sm border overflow-x-auto">
         <table className="min-w-full divide-y divide-gray-200">
-          <thead className="bg-gray-50">
+          <thead className="bg-muted/50">
             <tr>
               <th className={th}>{t('name')}</th>
               <th className={th}>{t('usage')}</th>

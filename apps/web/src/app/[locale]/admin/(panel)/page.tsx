@@ -6,7 +6,7 @@ import { Link } from '@/i18n/routing';
 import { TrendBars } from '@/components/TrendBars';
 import { adminApi, type AttentionItem, type TrendDay } from '@/lib/adminApi';
 
-const card = 'bg-white p-5 rounded-lg shadow-sm border border-gray-100';
+const card = 'bg-card p-5 rounded-2xl shadow-sm border';
 
 /** Where an attention item is dealt with. */
 function hrefOf(item: AttentionItem) {
@@ -25,7 +25,7 @@ export default async function AdminDashboardPage() {
   if (!overview) {
     return (
       <div className="space-y-6">
-        <h1 className="text-2xl font-bold text-gray-900">{t('title')}</h1>
+        <h1 className="text-3xl font-semibold tracking-tight text-gray-900">{t('title')}</h1>
         <div className="p-4 bg-red-50 text-red-700 rounded-md">{t('errorFetch')}</div>
       </div>
     );
@@ -43,7 +43,7 @@ export default async function AdminDashboardPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold text-gray-900">{t('title')}</h1>
+      <h1 className="text-3xl font-semibold tracking-tight text-gray-900">{t('title')}</h1>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         {(
           [
@@ -65,7 +65,7 @@ export default async function AdminDashboardPage() {
         {attention.length === 0 ? (
           <p className={`${card} text-sm text-green-700`}>{t('nothingNeedsAttention')}</p>
         ) : (
-          <ul className="bg-white rounded-lg shadow-sm border border-gray-100 divide-y">
+          <ul className="bg-card rounded-2xl shadow-sm border overflow-hidden divide-y">
             {attention.map((item, i) => (
               <li key={i} className="p-3 text-sm flex flex-wrap items-baseline gap-x-3 gap-y-1">
                 <span className="rounded bg-amber-50 px-1.5 py-0.5 text-xs text-amber-800">
@@ -115,7 +115,7 @@ export default async function AdminDashboardPage() {
             {t('allChanges')}
           </Link>
         </div>
-        <ul className="bg-white rounded-lg shadow-sm border border-gray-100 divide-y text-sm">
+        <ul className="bg-card rounded-2xl shadow-sm border overflow-hidden divide-y text-sm">
           {recentAudit.map((e) => (
             <li key={e.id} className="p-3 flex flex-wrap gap-x-3">
               <span className="font-mono text-xs text-gray-800">{e.action}</span>

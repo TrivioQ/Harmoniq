@@ -1,0 +1,9 @@
+/* Midnight: deep blue-black dark theme, electric indigo accent. */
+:root[data-theme='midnight'] {
+  --nh: 265;
+  --nc: 0.02;
+  --bh: 272;
+  --bc: 0.2;
+  --bl: 0.68;
+  --radius: 0.75rem;
+}

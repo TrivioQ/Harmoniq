@@ -19,7 +19,7 @@ const input =
   'mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm px-3 py-2 border';
 const button =
   'flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50';
-const secondary = 'py-2 px-4 rounded-md border text-sm text-gray-700 bg-white hover:bg-gray-50';
+const secondary = 'py-2 px-4 rounded-md border text-sm text-gray-700 bg-card hover:bg-gray-50';
 
 function CheckLine({ label, check }: { label: string; check: Check }) {
   return (

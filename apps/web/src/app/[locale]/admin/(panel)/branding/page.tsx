@@ -7,7 +7,7 @@ import { adminApi } from '@/lib/adminApi';
 import { saveSettingAction } from '../actions';
 import { SettingSource } from '../SettingSource';
 
-const input = 'block w-full rounded-md border px-3 py-1.5 text-sm';
+const input = 'block w-full rounded-lg border px-3 py-2 text-sm';
 
 /** INST-14: the instance's name and look (dashboard header, emails). */
 export default async function AdminBrandingPage() {
@@ -27,9 +27,9 @@ export default async function AdminBrandingPage() {
 
   return (
     <div className="space-y-6 max-w-3xl">
-      <h1 className="text-2xl font-bold text-gray-900">{t('brandingTitle')}</h1>
+      <h1 className="text-3xl font-semibold tracking-tight text-gray-900">{t('brandingTitle')}</h1>
       <SettingSource settingKey="branding" source={branding.source} />
-      <section className="bg-white p-4 rounded-lg shadow-sm border border-gray-100">
+      <section className="bg-card p-5 rounded-2xl shadow-sm border">
         <ActionForm
           action={saveSettingAction.bind(null, 'branding')}
           submitLabel={t('save')}

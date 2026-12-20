@@ -17,7 +17,7 @@ import {
 import { PlanForm } from '../../PlanForm';
 import { SupportAccessPanel } from '../../SupportAccessPanel';
 
-const card = 'bg-white p-4 rounded-lg shadow-sm border border-gray-100 space-y-2';
+const card = 'bg-card p-5 rounded-2xl shadow-sm border space-y-2';
 const small = 'rounded-md border px-2 py-1 text-xs';
 
 /** INST-29: one workspace, for support and operations. */
@@ -37,7 +37,7 @@ export default async function AdminWorkspacePage(props: { params: Promise<{ slug
         ← {t('back')}
       </Link>
       <div>
-        <h1 className="text-2xl font-bold text-gray-900">{ws.name}</h1>
+        <h1 className="text-3xl font-semibold tracking-tight text-gray-900">{ws.name}</h1>
         <p className="text-sm text-gray-500">
           {ws.slug}
           {ws.organization && (
@@ -92,7 +92,7 @@ export default async function AdminWorkspacePage(props: { params: Promise<{ slug
         )}
         <Link
           href={`/admin/workspaces/${ws.slug}/storage`}
-          className="rounded-md border px-3 py-1.5 text-sm bg-white"
+          className="rounded-lg border px-3 py-2 text-sm bg-card"
         >
           {t('storageSettings')}
         </Link>

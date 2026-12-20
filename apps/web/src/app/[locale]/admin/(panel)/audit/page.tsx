@@ -36,7 +36,7 @@ export default async function AdminAuditPage(props: {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold text-gray-900">{t('title')}</h1>
+      <h1 className="text-3xl font-semibold tracking-tight text-gray-900">{t('title')}</h1>
       <AuditExportLinks scope="instance" />
       <ChainCheck
         href="/admin/audit?verify=1"
@@ -45,7 +45,7 @@ export default async function AdminAuditPage(props: {
         }
       />
       <AuditFilters query={query} actionPlaceholder="instance." resourceType />
-      <section className="bg-white p-4 rounded-lg shadow-sm border border-gray-100 space-y-3">
+      <section className="bg-card p-5 rounded-2xl shadow-sm border space-y-3">
         <h2 className="text-sm font-medium text-gray-700">{t('searchEverywhere')}</h2>
         <p className="text-xs text-gray-500">{t('searchEverywhereHint')}</p>
         <form className="flex gap-2">
@@ -54,9 +54,9 @@ export default async function AdminAuditPage(props: {
             defaultValue={query.who}
             placeholder="person@example.com"
             aria-label={t('searchEverywhere')}
-            className="rounded-md border px-3 py-1.5 text-sm w-72"
+            className="rounded-lg border px-3 py-2 text-sm w-72"
           />
-          <button className="rounded-md border px-3 py-1.5 text-sm bg-white">{t('search')}</button>
+          <button className="rounded-lg border px-3 py-2 text-sm bg-card">{t('search')}</button>
         </form>
         {everywhere &&
           (everywhere.events.length === 0 ? (
@@ -100,7 +100,7 @@ export default async function AdminAuditPage(props: {
       {events.length === 0 ? (
         <p className="text-sm text-gray-500">{t('empty')}</p>
       ) : (
-        <table className="w-full text-sm bg-white rounded-lg shadow-sm border border-gray-100">
+        <table className="w-full text-sm bg-card rounded-2xl shadow-sm border overflow-hidden">
           <tbody>
             {events.map((e) => (
               <tr key={e.id} className="border-t align-top">

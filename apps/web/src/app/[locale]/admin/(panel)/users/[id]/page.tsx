@@ -18,7 +18,7 @@ import {
   unsuspendUserAction,
 } from '../../actions';
 
-const card = 'bg-white p-4 rounded-lg shadow-sm border border-gray-100 space-y-2';
+const card = 'bg-card p-5 rounded-2xl shadow-sm border space-y-2';
 const small = 'rounded-md border px-2 py-1 text-xs';
 
 /** INST-30: one account across tenants: sign-in methods, memberships, sessions, keys. */
@@ -40,7 +40,7 @@ export default async function AdminUserPage(props: { params: Promise<{ id: strin
         ← {t('back')}
       </Link>
       <div>
-        <h1 className="text-2xl font-bold text-gray-900">{u.email}</h1>
+        <h1 className="text-3xl font-semibold tracking-tight text-gray-900">{u.email}</h1>
         <p className="text-sm text-gray-500">
           {u.name && `${u.name} · `}
           {t('created', { date: when(u.createdAt) })} ·{' '}

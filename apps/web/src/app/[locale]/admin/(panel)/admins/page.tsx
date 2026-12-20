@@ -43,7 +43,7 @@ export default async function AdminAdminsPage() {
 
   return (
     <div className="space-y-6 max-w-3xl">
-      <h1 className="text-2xl font-bold text-gray-900">{t('title')}</h1>
+      <h1 className="text-3xl font-semibold tracking-tight text-gray-900">{t('title')}</h1>
       <p className="text-sm text-gray-600">{t('description')}</p>
       <ul className="text-xs text-gray-600 list-disc pl-5 space-y-0.5">
         {ADMIN_ROLES.map((r) => (
@@ -52,7 +52,7 @@ export default async function AdminAdminsPage() {
           </li>
         ))}
       </ul>
-      <section className="bg-white p-4 rounded-lg shadow-sm border border-gray-100">
+      <section className="bg-card p-5 rounded-2xl shadow-sm border">
         <ActionForm
           action={grantAdminAction}
           submitLabel={t('grant')}
@@ -64,13 +64,13 @@ export default async function AdminAdminsPage() {
             required
             placeholder="ops@example.com"
             aria-label={t('email')}
-            className="rounded-md border px-3 py-1.5 text-sm w-72"
+            className="rounded-lg border px-3 py-2 text-sm w-72"
           />
           <RoleSelect labels={roles} />
         </ActionForm>
         <p className="mt-2 text-xs text-gray-500">{t('inviteHint')}</p>
       </section>
-      <ul className="bg-white rounded-lg shadow-sm border border-gray-100 divide-y">
+      <ul className="bg-card rounded-2xl shadow-sm border overflow-hidden divide-y">
         {admins.map((a) => (
           <li key={a.id} className="p-4 flex flex-wrap items-center justify-between gap-4">
             <div>
@@ -111,7 +111,7 @@ export default async function AdminAdminsPage() {
       {invitations.length > 0 && (
         <section className="space-y-2">
           <h2 className="text-lg font-semibold text-gray-900">{t('invitations')}</h2>
-          <ul className="bg-white rounded-lg shadow-sm border border-gray-100 divide-y">
+          <ul className="bg-card rounded-2xl shadow-sm border overflow-hidden divide-y">
             {invitations.map((i) => (
               <li key={i.id} className="p-4 flex items-center justify-between gap-4">
                 <div>

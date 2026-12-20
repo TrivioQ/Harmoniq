@@ -1,0 +1,9 @@
+/* Nebula: dark theme, violet-to-magenta glow. */
+:root[data-theme='nebula'] {
+  --nh: 305;
+  --nc: 0.026;
+  --bh: 318;
+  --bc: 0.22;
+  --bl: 0.7;
+  --radius: 0.9rem;
+}

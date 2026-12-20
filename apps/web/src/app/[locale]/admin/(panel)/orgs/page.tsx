@@ -26,7 +26,7 @@ export default async function AdminOrgsPage(props: {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold text-gray-900">{t('title')}</h1>
+      <h1 className="text-3xl font-semibold tracking-tight text-gray-900">{t('title')}</h1>
       <p className="text-sm text-gray-600">{t('description')}</p>
       <form className="flex flex-wrap gap-2">
         <input
@@ -34,22 +34,20 @@ export default async function AdminOrgsPage(props: {
           defaultValue={filters.query}
           placeholder={t('search')}
           aria-label={t('search')}
-          className="rounded-md border px-3 py-1.5 text-sm w-64"
+          className="rounded-lg border px-3 py-2 text-sm w-64"
         />
         <select
           name="status"
           defaultValue={filters.status ?? ''}
           aria-label={t('statusFilter')}
-          className="rounded-md border px-2 py-1.5 text-sm bg-white"
+          className="rounded-md border px-2 py-1.5 text-sm bg-card"
         >
           <option value="">{t('anyStatus')}</option>
           <option value="active">{t('active')}</option>
           <option value="suspended">{t('suspended')}</option>
           <option value="deleted">{t('deleted')}</option>
         </select>
-        <button className="rounded-md border px-3 py-1.5 text-sm bg-white">
-          {t('searchButton')}
-        </button>
+        <button className="rounded-lg border px-3 py-2 text-sm bg-card">{t('searchButton')}</button>
       </form>
       {total !== undefined && (
         <p className="text-xs text-gray-500">{t('total', { count: total })}</p>
@@ -57,9 +55,9 @@ export default async function AdminOrgsPage(props: {
       {organizations.length === 0 ? (
         <p className="text-sm text-gray-500">{t('empty')}</p>
       ) : (
-        <div className="bg-white rounded-lg shadow-sm border border-gray-100 overflow-x-auto">
+        <div className="bg-card rounded-2xl shadow-sm border overflow-x-auto">
           <table className="min-w-full divide-y divide-gray-200">
-            <thead className="bg-gray-50">
+            <thead className="bg-muted/50">
               <tr>
                 <th className={th}>{t('name')}</th>
                 <th className={th}>{t('size')}</th>

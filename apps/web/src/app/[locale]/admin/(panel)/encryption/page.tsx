@@ -13,9 +13,9 @@ export default async function AdminEncryptionPage() {
 
   return (
     <div className="space-y-6 max-w-3xl">
-      <h1 className="text-2xl font-bold text-gray-900">{t('title')}</h1>
+      <h1 className="text-3xl font-semibold tracking-tight text-gray-900">{t('title')}</h1>
       <p className="text-sm text-gray-600">{t('description')}</p>
-      <table className="w-full bg-white rounded-lg shadow-sm border border-gray-100 text-sm">
+      <table className="w-full bg-card rounded-2xl shadow-sm border overflow-hidden text-sm">
         <thead className="text-left text-gray-500">
           <tr>
             <th className="p-3 font-medium">{t('key')}</th>
@@ -58,7 +58,7 @@ export default async function AdminEncryptionPage() {
           })}
         </p>
       )}
-      <section className="bg-white p-4 rounded-lg shadow-sm border border-gray-100 space-y-2">
+      <section className="bg-card p-5 rounded-2xl shadow-sm border space-y-2">
         <p className="text-sm text-gray-700">
           {report.stale > 0 ? t('stale', { count: report.stale }) : t('allActive')}
         </p>

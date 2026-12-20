@@ -26,7 +26,7 @@ export async function SupportAccessPanel({
   const mine = grants.some((g) => g.admin === me?.user.email);
   const view = target.kind === 'workspace' ? `/w/${target.slug}` : `/orgs/${target.slug}`;
   return (
-    <section className="bg-white p-4 rounded-lg shadow-sm border border-gray-100 space-y-3">
+    <section className="bg-card p-5 rounded-2xl shadow-sm border space-y-3">
       <h2 className="text-sm font-medium text-gray-700">{t('title')}</h2>
       <p className="text-xs text-gray-500">{t('hint')}</p>
       {mine && (
@@ -75,7 +75,7 @@ export async function SupportAccessPanel({
               maxLength={500}
               rows={2}
               placeholder={t('reasonPlaceholder')}
-              className="block w-full rounded-md border px-3 py-1.5 text-sm"
+              className="block w-full rounded-lg border px-3 py-2 text-sm"
             />
           </label>
           <label className="text-sm flex items-center gap-2">

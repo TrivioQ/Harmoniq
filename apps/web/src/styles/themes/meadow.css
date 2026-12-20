@@ -1,0 +1,9 @@
+/* Meadow: fresh light theme, emerald accent on a warm-green paper. */
+:root[data-theme='meadow'] {
+  --nh: 150;
+  --nc: 0.012;
+  --bh: 160;
+  --bc: 0.14;
+  --bl: 0.5;
+  --radius: 0.9rem;
+}

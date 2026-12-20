@@ -1,0 +1,9 @@
+/* Sunset: warm cream light theme, coral accent, softer corners. */
+:root[data-theme='sunset'] {
+  --nh: 60;
+  --nc: 0.016;
+  --bh: 32;
+  --bc: 0.19;
+  --bl: 0.58;
+  --radius: 1rem;
+}

@@ -1,0 +1,9 @@
+/* Aurora: crisp light theme, indigo accent. The default. */
+:root[data-theme='aurora'] {
+  --nh: 270;
+  --nc: 0.012;
+  --bh: 276;
+  --bc: 0.19;
+  --bl: 0.53;
+  --radius: 0.75rem;
+}
