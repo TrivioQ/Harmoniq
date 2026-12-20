@@ -1,5 +1,12 @@
 # @harmoniq/cli
 
+## 1.3.0
+
+### Minor Changes
+
+- 635fa6b: `doctor` without `--host` checks every host app that has the environment (lines prefixed with the host app), and fails only when none of them has the module.
+- 9ad94a9: Add the global `--host-app <slug>` option (`HARMONIQ_HOST_APP`): module commands address `--module` as `<hostApp>/<slug>`, for a slug that exists in several host apps of the workspace. `doctor` uses it when `--host` isn't given.
+
 ## 1.2.0
 
 ### Minor Changes

@@ -1,6 +1,6 @@
 {
   "name": "@harmoniq/build-plugin",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Build plugin (Vite, Rollup, webpack, Rspack, esbuild) that registers remote modules with Harmoniq",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

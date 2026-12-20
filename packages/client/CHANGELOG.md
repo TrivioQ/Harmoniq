@@ -1,5 +1,12 @@
 # @harmoniq/client
 
+## 1.2.0
+
+### Minor Changes
+
+- 9ad94a9: `loadModule()` rejects with an `IntegrityError` ("Integrity mismatch for header@1.1.0: …") when the browser refuses an `esm` module over its integrity hash, instead of the generic "Failed to fetch dynamically imported module"; health reports record that message.
+- 635fa6b: Report errors a module throws after loading: `reportRenderError(name, error)` sends a failed health sample with `phase: "mount"`, which alerts, canary gates and auto-rollback count. Adds the React `RemoteErrorBoundary`, the Vue `useRenderErrorReporting(name)` and `HarmoniqService.reportRenderError` for Angular. `allowOverrides` also takes `{ origins: [...] }`: overrides from the query string and `localStorage` then apply only on those origins.
+
 ## 1.1.0
 
 ### Minor Changes
