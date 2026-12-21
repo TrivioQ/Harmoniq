@@ -36,6 +36,26 @@ export interface ClientInfo {
   userAgent?: string;
 }
 
+/** M-3: wrong second-factor codes before the account's second factor locks. */
+export const MFA_MAX_FAILURES = 5;
+const MFA_LOCK_MINUTES = 15;
+const MFA_LOCK_MAX_MINUTES = 24 * 60;
+
+/** M-3: the account's second factor is locked after repeated wrong codes. */
+export class MfaLockedError extends IdentityError {
+  constructor(public readonly until: Date) {
+    super(
+      'mfa_locked',
+      `Too many wrong codes: the second factor is locked until ${until.toISOString()}`
+    );
+  }
+
+  /** Seconds until codes are accepted again, for `Retry-After`. */
+  get retryAfterSeconds(): number {
+    return Math.max(1, Math.ceil((this.until.getTime() - Date.now()) / 1000));
+  }
+}
+
 /** What a sign-in must satisfy beyond a verified email (H-1). */
 export interface LoginPolicy {
   /**
@@ -308,8 +328,61 @@ export class AuthService {
   /**
    * SES-03: checks a TOTP or recovery code for the user. A TOTP code is accepted once (its
    * time step is recorded); a recovery code is used up. False when it doesn't match.
+   *
+   * M-3: wrong codes count against the account, whichever address or session sends them.
+   * After `MFA_MAX_FAILURES` the second factor locks for 15 minutes, doubling with each
+   * lockout in a row up to 24 hours; while locked every code is refused (`MfaLockedError`),
+   * even a right one. A right code resets the count.
    */
   async checkSecondFactor(user: User, code: string): Promise<boolean> {
+    const now = Date.now();
+    const state = await this.db.user.findUnique({
+      where: { id: user.id },
+      select: { mfaLockedUntil: true },
+    });
+    if (state?.mfaLockedUntil && state.mfaLockedUntil.getTime() > now) {
+      throw new MfaLockedError(state.mfaLockedUntil);
+    }
+    if (await this.matchSecondFactor(user, code)) {
+      await this.db.user.updateMany({
+        where: { id: user.id, OR: [{ mfaFailedAttempts: { gt: 0 } }, { mfaLockouts: { gt: 0 } }] },
+        data: { mfaFailedAttempts: 0, mfaLockouts: 0, mfaLockedUntil: null },
+      });
+      return true;
+    }
+    const { mfaFailedAttempts, mfaLockouts } = await this.db.user.update({
+      where: { id: user.id },
+      data: { mfaFailedAttempts: { increment: 1 } },
+      select: { mfaFailedAttempts: true, mfaLockouts: true },
+    });
+    if (mfaFailedAttempts >= MFA_MAX_FAILURES) {
+      const minutes = Math.min(MFA_LOCK_MINUTES * 2 ** mfaLockouts, MFA_LOCK_MAX_MINUTES);
+      const until = new Date(now + minutes * 60_000);
+      // One of concurrent failures takes the lock; the others find the count reset.
+      const { count } = await this.db.user.updateMany({
+        where: { id: user.id, mfaFailedAttempts: { gte: MFA_MAX_FAILURES } },
+        data: { mfaFailedAttempts: 0, mfaLockouts: { increment: 1 }, mfaLockedUntil: until },
+      });
+      if (count === 1) {
+        this.logger.warn(`auth.mfa_locked user=${user.id} minutes=${minutes}`);
+        await this.db.signInEvent
+          .create({
+            data: {
+              userId: user.id,
+              email: user.email,
+              method: 'mfa',
+              success: false,
+              reason: 'mfa_locked',
+            },
+          })
+          .catch(() => undefined);
+      }
+    }
+    return false;
+  }
+
+  /** Whether `code` is the user's current TOTP code or one of their recovery codes. */
+  private async matchSecondFactor(user: User, code: string): Promise<boolean> {
     if (!user.mfaSecretSealed || !this.options.openSecret) return false;
     const trimmed = code.trim();
     if (/^\d{6}$/.test(trimmed)) {

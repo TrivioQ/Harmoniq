@@ -19,7 +19,7 @@ import {
   RefreshRequestSchema,
 } from '@harmoniq/core/dist/schemas/AuthSchemas';
 import { EmailIdentityProvider } from '../adapters/identity/EmailIdentityProvider';
-import { AuthService, ClientInfo } from '../services/authService';
+import { AuthService, ClientInfo, MfaLockedError } from '../services/authService';
 import { accountRoutes } from './account';
 import { ssoScope } from '../plugins/authenticate';
 import { capabilitiesOf } from '../services/adminAccess';
@@ -169,6 +169,13 @@ const authRoutes: FastifyPluginAsync = async (fastify) => {
   accountRoutes(fastify, auth);
 
   const identityFailure = (reply: FastifyReply, err: unknown) => {
+    if (err instanceof MfaLockedError) {
+      if (reply.request.signIn) reply.request.signIn.reason = err.code;
+      return reply
+        .code(429)
+        .header('Retry-After', String(err.retryAfterSeconds))
+        .send({ error: { code: 'MFA_LOCKED', message: err.message } });
+    }
     if (err instanceof IdentityError) {
       if (reply.request.signIn) reply.request.signIn.reason = err.code;
       const status =

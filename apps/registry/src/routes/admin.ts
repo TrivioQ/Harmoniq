@@ -946,6 +946,10 @@ const adminRoutes: FastifyPluginAsync = async (fastify) => {
           mfaSecretSealed: null,
           mfaRecoveryCodes: [],
           mfaLastStep: null,
+          // M-3: a reset also ends a lockout.
+          mfaFailedAttempts: 0,
+          mfaLockouts: 0,
+          mfaLockedUntil: null,
         },
       });
       await systemDb.refreshToken.updateMany({

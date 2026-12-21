@@ -139,6 +139,10 @@ export async function buildApp() {
   // Services throw AppError subclasses; this is the only place they become HTTP errors.
   app.setErrorHandler((err: FastifyError, request, reply) => {
     if (err instanceof AppError) {
+      // e.g. MFA_LOCKED (M-3): when the client may try again.
+      const retryAfter = (err.metadata as { retryAfterSeconds?: unknown } | undefined)
+        ?.retryAfterSeconds;
+      if (typeof retryAfter === 'number') reply.header('Retry-After', String(retryAfter));
       return reply.code(err.statusCode).send({
         error: {
           code: err.code,

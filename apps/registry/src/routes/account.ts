@@ -13,7 +13,7 @@ import {
 } from '@harmoniq/core/dist/errors/AppError';
 import { IdentityError } from '@harmoniq/core/dist/ports/IdentityProvider';
 import { ssoScope } from '../plugins/authenticate';
-import type { AuthService } from '../services/authService';
+import { type AuthService, MfaLockedError } from '../services/authService';
 import { openSecret, sealSecret } from '../services/crypto';
 import {
   hashRecoveryCode,
@@ -146,6 +146,12 @@ export function accountRoutes(fastify: FastifyInstance, auth: AuthService) {
       if (!session) throw new NotFoundError('This session has ended; sign in again');
       return session;
     } catch (err) {
+      if (err instanceof MfaLockedError) {
+        return reply
+          .code(429)
+          .header('Retry-After', String(err.retryAfterSeconds))
+          .send({ error: { code: 'MFA_LOCKED', message: err.message } });
+      }
       if (err instanceof IdentityError) {
         return reply
           .code(401)
@@ -158,6 +164,19 @@ export function accountRoutes(fastify: FastifyInstance, auth: AuthService) {
   // ─── Multi-factor authentication (SES-03) ─────────────────────────────────
 
   const account = (id: string) => systemDb.user.findUniqueOrThrow({ where: { id } });
+  /** M-3: a code check; a locked second factor answers 429 with `Retry-After`. */
+  const codeMatches = async (u: Awaited<ReturnType<typeof account>>, code: string) => {
+    try {
+      return await auth.checkSecondFactor(u, code);
+    } catch (err) {
+      if (err instanceof MfaLockedError) {
+        throw new AppError('MFA_LOCKED', err.message, 429, {
+          retryAfterSeconds: err.retryAfterSeconds,
+        });
+      }
+      throw err;
+    }
+  };
 
   fastify.get('/api/me/mfa', user, async (request) => {
     const u = await account(ownAccount(request).id);
@@ -214,8 +233,7 @@ export function accountRoutes(fastify: FastifyInstance, auth: AuthService) {
     const { code } = CodeSchema.parse(request.body);
     const u = await account(ownAccount(request).id);
     if (!u.mfaEnabledAt) throw new ConflictError('MFA is off');
-    if (!(await auth.checkSecondFactor(u, code)))
-      throw new ForbiddenError('That code is not valid');
+    if (!(await codeMatches(u, code))) throw new ForbiddenError('That code is not valid');
     const recoveryCodes = newRecoveryCodes();
     await systemDb.user.update({
       where: { id: u.id },
@@ -230,8 +248,7 @@ export function accountRoutes(fastify: FastifyInstance, auth: AuthService) {
     const { code } = CodeSchema.parse(request.body ?? {});
     const u = await account(ownAccount(request).id);
     if (!u.mfaEnabledAt) throw new ConflictError('MFA is off');
-    if (!(await auth.checkSecondFactor(u, code)))
-      throw new ForbiddenError('That code is not valid');
+    if (!(await codeMatches(u, code))) throw new ForbiddenError('That code is not valid');
     await systemDb.user.update({
       where: { id: u.id },
       data: {
@@ -239,6 +256,9 @@ export function accountRoutes(fastify: FastifyInstance, auth: AuthService) {
         mfaSecretSealed: null,
         mfaRecoveryCodes: [],
         mfaLastStep: null,
+        mfaFailedAttempts: 0,
+        mfaLockouts: 0,
+        mfaLockedUntil: null,
       },
     });
     logger.info(`auth.mfa_disabled user=${u.id}`);
