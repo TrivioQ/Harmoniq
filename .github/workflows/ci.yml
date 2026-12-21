@@ -252,6 +252,7 @@ jobs:
           context: .
           file: apps/${{ matrix.app }}/Dockerfile
           push: ${{ startsWith(github.ref, 'refs/tags/v') }}
-          tags: ghcr.io/${{ env.OWNER }}/harmoniq-${{ matrix.app }}:${{ github.ref_name }}
+          # Version tag on releases; PR refs (e.g. "12/merge") aren't valid image tags, so use the sha.
+          tags: ghcr.io/${{ env.OWNER }}/harmoniq-${{ matrix.app }}:${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('ci-{0}', github.sha) }}
           cache-from: type=gha,scope=${{ matrix.app }}
           cache-to: type=gha,mode=max,scope=${{ matrix.app }}
