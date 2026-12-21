@@ -29,11 +29,11 @@ import {
   SsoSubject,
   effectiveSso,
   ownSsoAllowed,
+  parseSsoProviderId,
   sameSubject,
   ssoProviderId,
 } from '../services/ssoIds';
 import { openSecret, sealSecret } from '../services/crypto';
-import { Prisma } from '@prisma/client';
 
 const LOGIN_RATE_LIMIT = { rateLimit: { max: 20, timeWindow: '1 minute' } };
 // Per session, not per IP: every refresh arrives from the dashboard's server, so an IP
@@ -172,7 +172,11 @@ const authRoutes: FastifyPluginAsync = async (fastify) => {
     if (err instanceof IdentityError) {
       if (reply.request.signIn) reply.request.signIn.reason = err.code;
       const status =
-        err.code === 'provider_unavailable' ? 502 : err.code === 'account_suspended' ? 403 : 401;
+        err.code === 'provider_unavailable'
+          ? 502
+          : err.code === 'account_suspended' || err.code === 'email_domain_not_verified'
+            ? 403
+            : 401;
       return reply
         .code(status)
         .send({ error: { code: err.code.toUpperCase(), message: err.message } });
@@ -196,9 +200,7 @@ const authRoutes: FastifyPluginAsync = async (fastify) => {
   });
 
   // "Sign in with SSO" (DOM-03): the workspace or organization that verified this email's
-  // domain. During the grace period (DOM-04), a domain nobody verified still routes to the
-  // one workspace or organization that lists it as trusted; never when several do, since
-  // anyone can list any domain.
+  // domain. Only verified domains route: anyone can list any domain as trusted.
   fastify.get<{ Querystring: { email?: string } }>(
     '/api/auth/sso/discover',
     { config: LOGIN_RATE_LIMIT },
@@ -253,40 +255,8 @@ const authRoutes: FastifyPluginAsync = async (fastify) => {
           target: { slug: config.workspace.slug, name: config.workspace.name },
         });
       }
-      if (!(await domains.inGrace())) return notFound();
-
-      const lists = (config: unknown) =>
-        ((config as { trustedDomains?: string[] } | null)?.trustedDomains ?? []).includes(domain);
-      const trusts = (c: { oidcConfig: unknown; samlConfig: unknown }) =>
-        (oidcOn && lists(c.oidcConfig)) || (samlOn && lists(c.samlConfig));
-      const configs = await systemDb.workspaceConfig.findMany({
-        where: {
-          OR: [{ oidcConfig: { not: Prisma.DbNull } }, { samlConfig: { not: Prisma.DbNull } }],
-          workspace: ownSsoAllowed,
-        },
-        include: { workspace: { select: { slug: true, name: true } } },
-      });
-      const orgs = await systemDb.organization.findMany({
-        where: {
-          deletedAt: null,
-          OR: [{ oidcConfig: { not: Prisma.DbNull } }, { samlConfig: { not: Prisma.DbNull } }],
-        },
-        select: { slug: true, name: true, oidcConfig: true, samlConfig: true },
-      });
-      const candidates: Candidate[] = [
-        ...configs.filter(trusts).map((c) => ({
-          subject: { kind: 'workspace' as const, slug: c.workspace.slug },
-          protocol: (oidcOn && lists(c.oidcConfig) ? 'oidc' : 'saml') as 'oidc' | 'saml',
-          target: { slug: c.workspace.slug, name: c.workspace.name },
-        })),
-        ...orgs.filter(trusts).map((o) => ({
-          subject: { kind: 'organization' as const, slug: o.slug },
-          protocol: (oidcOn && lists(o.oidcConfig) ? 'oidc' : 'saml') as 'oidc' | 'saml',
-          target: { slug: o.slug, name: o.name },
-        })),
-      ];
-      // Ambiguous: refuse rather than pick one; verifying the domain settles it.
-      return candidates.length === 1 ? answer(candidates[0]) : notFound();
+      // H-1: an unverified domain never routes (its sign-in would be refused anyway).
+      return notFound();
     }
   );
 
@@ -297,7 +267,13 @@ const authRoutes: FastifyPluginAsync = async (fastify) => {
     ip: string,
     client: ClientInfo = { ip }
   ) {
-    const { user, response } = await auth.login(info, providerId, client);
+    // H-1: a tenant's IdP signs in only emails on domains that tenant verified.
+    const tenant = parseSsoProviderId(providerId)?.subject;
+    const { user, response } = await auth.login(info, providerId, client, {
+      ...(tenant && {
+        emailAllowed: (email) => fastify.container.domains.emailAllowedFor(tenant, email),
+      }),
+    });
     const sso = await providers.policyFor(providerId);
     if (sso) {
       const { subject, policy } = sso;

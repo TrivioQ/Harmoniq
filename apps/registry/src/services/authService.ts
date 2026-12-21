@@ -36,6 +36,15 @@ export interface ClientInfo {
   userAgent?: string;
 }
 
+/** What a sign-in must satisfy beyond a verified email (H-1). */
+export interface LoginPolicy {
+  /**
+   * For a workspace's or organization's own IdP: whether it may sign in this (lowercased)
+   * email. Required for those providers; a sign-in through one without it is refused.
+   */
+  emailAllowed?: (email: string) => Promise<boolean>;
+}
+
 /** SES-03: sign-ins through a workspace's or organization's SSO skip the second factor. */
 export const isTenantSso = (provider: string | null | undefined) => !!parseSsoProviderId(provider);
 /** SSO-27: how often a session re-checks the IdP session with its refresh token. */
@@ -142,12 +151,24 @@ export class AuthService {
   async login(
     info: IdentityUserInfo,
     provider: string,
-    client: ClientInfo = {}
+    client: ClientInfo = {},
+    policy: LoginPolicy = {}
   ): Promise<{ user: User; response: SignInResponse }> {
     if (!info.emailVerified) {
       throw new IdentityError('email_not_verified', 'Sign-in requires a verified email address');
     }
     const email = info.email.trim().toLowerCase();
+    // H-1: a workspace's or organization's IdP controls what it asserts, so it may only
+    // sign in emails on domains that tenant verified. Checked on every sign-in (not only
+    // the first link), so identities linked before this rule stop working too. Fails
+    // closed when the caller gave no check.
+    if (isTenantSso(provider) && !(await policy.emailAllowed?.(email))) {
+      this.logger.warn(`auth.login_refused provider=${provider} reason=email_domain_not_verified`);
+      throw new IdentityError(
+        'email_domain_not_verified',
+        "This single sign-on can only sign in email addresses on its organization's verified domains"
+      );
+    }
 
     const link = () =>
       this.db.$transaction(async (tx) => {
@@ -527,11 +548,18 @@ export class AuthService {
 
   // ─── Sessions (SES-02) ────────────────────────────────────────────────────
 
-  /** The user's live sessions (refresh-token families), most recently used first. */
-  async listSessions(userId: string, currentId?: string): Promise<SessionSummary[]> {
+  /**
+   * The user's live sessions (refresh-token families), most recently used first. With
+   * `provider`, only sessions from that sign-in method (H-1: what an SSO session may see).
+   */
+  async listSessions(
+    userId: string,
+    currentId?: string,
+    provider?: string
+  ): Promise<SessionSummary[]> {
     const now = new Date();
     const tokens = await this.db.refreshToken.findMany({
-      where: { userId, revokedAt: null },
+      where: { userId, revokedAt: null, ...(provider && { provider }) },
       orderBy: { createdAt: 'asc' },
       select: {
         familyId: true,
@@ -566,24 +594,36 @@ export class AuthService {
       .sort((a, b) => b.lastActiveAt.localeCompare(a.lastActiveAt));
   }
 
-  /** Ends one of the user's sessions; false when it isn't theirs (or already ended). */
-  async endSession(userId: string, familyId: string) {
+  /**
+   * Ends one of the user's sessions; false when it isn't theirs (or already ended), or,
+   * with `provider`, not from that sign-in method.
+   */
+  async endSession(userId: string, familyId: string, provider?: string) {
     const { count } = await this.db.refreshToken.updateMany({
-      where: { userId, familyId, revokedAt: null },
+      where: { userId, familyId, revokedAt: null, ...(provider && { provider }) },
       data: { revokedAt: new Date() },
     });
     return count > 0;
   }
 
-  /** Ends every session of the user, but `keep` (e.g. the current one); returns how many. */
-  async endSessions(userId: string, keep?: string) {
+  /**
+   * Ends every session of the user, but `keep` (e.g. the current one); returns how many.
+   * With `provider`, only sessions from that sign-in method.
+   */
+  async endSessions(userId: string, keep?: string, provider?: string) {
+    const where = {
+      userId,
+      revokedAt: null,
+      ...(keep && { familyId: { not: keep } }),
+      ...(provider && { provider }),
+    };
     const families = await this.db.refreshToken.findMany({
-      where: { userId, revokedAt: null, ...(keep && { familyId: { not: keep } }) },
+      where,
       distinct: ['familyId'],
       select: { familyId: true },
     });
     await this.db.refreshToken.updateMany({
-      where: { userId, revokedAt: null, ...(keep && { familyId: { not: keep } }) },
+      where,
       data: { revokedAt: new Date() },
     });
     return families.length;

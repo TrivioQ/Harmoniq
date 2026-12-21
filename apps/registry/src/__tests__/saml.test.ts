@@ -75,6 +75,8 @@ describe('SAML single sign-on (M4.5, SSO-09..20)', () => {
     const { workspace } = await fx.workspace();
     ws = workspace.slug;
     workspaceId = workspace.id;
+    // H-1: the workspace's IdP signs in only emails on domains the workspace verified.
+    await fx.verifiedDomain({ workspaceId }, domain);
     const o = await fx.user();
     await fx.member(workspace.id, o.id, 'owner');
     owner = await fx.session(o);

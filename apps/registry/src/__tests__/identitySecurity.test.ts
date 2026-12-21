@@ -196,7 +196,12 @@ describe('Identity and session security (SES-01..04)', () => {
     expect((await verify(totpCode(secret, step + 1), 'not-a-challenge')).statusCode).toBe(401);
 
     // Tenant SSO sign-ins skip the second step.
-    const sso = await login(email, auth(), `oidc:sso-${run}`);
+    const { response: sso } = await auth().login(
+      { providerUserId: `oidc-${email}`, email, emailVerified: true },
+      `oidc:sso-${run}`,
+      {},
+      { emailAllowed: async () => true } // H-1: the tenant verified the domain
+    );
     expect(sso).toHaveProperty('accessToken');
 
     // Turning it off needs a code.

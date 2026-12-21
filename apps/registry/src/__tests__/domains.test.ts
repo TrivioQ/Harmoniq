@@ -1,7 +1,7 @@
 // Copyright The Harmoniq Authors
 // SPDX-License-Identifier: Apache-2.0
 
-import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { randomUUID } from 'crypto';
 import { FastifyInstance } from 'fastify';
 import { buildApp } from '../app';
@@ -33,14 +33,6 @@ describe('Verified domains (DOM-01..05)', () => {
   const db = () => app.container.systemDb;
   const publish = (record: { name: string; value: string }) =>
     dns.set(record.name, [...(dns.get(record.name) ?? []), record.value]);
-  const setGrace = async (until: Date) => {
-    await db().instanceConfig.upsert({
-      where: { key: 'domains.graceUntil' },
-      create: { key: 'domains.graceUntil', value: { at: until.toISOString() }, updatedBy: 'test' },
-      update: { value: { at: until.toISOString() } },
-    });
-    app.container.domains.forgetGrace();
-  };
   const ssoConfig = (trustedDomains: string[]) => ({
     issuer: 'https://idp.example.test',
     clientId: 'c',
@@ -72,13 +64,9 @@ describe('Verified domains (DOM-01..05)', () => {
       expect((await api(as, 'POST', '/api/orgs', { name: slug, slug })).statusCode).toBe(201);
     }
     await api(alice, 'POST', `/api/orgs/${orgA}/members`, { email: m.email });
-    await setGrace(new Date(Date.now() + 86_400_000));
   });
 
-  afterEach(() => app.container.domains.forgetGrace());
-
   afterAll(async () => {
-    await setGrace(new Date(Date.now() + 30 * 86_400_000));
     await db().workspace.deleteMany({ where: { organization: { slug: { in: [orgA, orgB] } } } });
     await db().organization.deleteMany({ where: { slug: { in: [orgA, orgB] } } });
     await fx.cleanup();
@@ -141,16 +129,28 @@ describe('Verified domains (DOM-01..05)', () => {
     expect(res.json().error.message).toContain('verified by another');
   });
 
-  it('relies only on domains the tenant may use for SSO (DOM-01..04)', async () => {
+  it('relies only on domains the tenant verified for SSO (DOM-01..04, H-1)', async () => {
     const { domains } = app.container;
     const other = `other-${id}.example.test`;
-    // orgA verified `domain`; nobody verified `other`.
+    // orgA verified `domain`; nobody verified `other`, so it never counts (no grace, H-1).
     expect(
       await domains.usableTrustedDomains({ kind: 'organization', slug: orgA }, [domain, other])
-    ).toEqual([domain, other]);
+    ).toEqual([domain]);
     expect(
       await domains.usableTrustedDomains({ kind: 'organization', slug: orgB }, [domain, other])
-    ).toEqual([other]);
+    ).toEqual([]);
+    expect(await domains.verifiedDomainsOf({ kind: 'organization', slug: orgA })).toEqual([domain]);
+    expect(await domains.verifiedDomainsOf({ kind: 'organization', slug: orgB })).toEqual([]);
+    expect(await domains.emailAllowedFor({ kind: 'organization', slug: orgA }, `a@${domain}`)).toBe(
+      true
+    );
+    expect(
+      await domains.emailAllowedFor({ kind: 'organization', slug: orgA }, `a@sub.${domain}`)
+    ).toBe(false);
+    expect(await domains.emailAllowedFor({ kind: 'organization', slug: orgB }, `a@${domain}`)).toBe(
+      false
+    );
+    expect(await domains.emailAllowedFor({ kind: 'organization', slug: orgA }, domain)).toBe(false);
 
     // A workspace of orgA relies on its organization's domains.
     const res = await api(alice, 'POST', `/api/orgs/${orgA}/workspaces`, {
@@ -161,19 +161,12 @@ describe('Verified domains (DOM-01..05)', () => {
     expect(
       await domains.usableTrustedDomains({ kind: 'workspace', slug: `${orgA}-shop` }, [domain])
     ).toEqual([domain]);
-
-    // After the grace period, unverified domains stop counting.
-    await setGrace(new Date(Date.now() - 1000));
     expect(
-      await domains.usableTrustedDomains({ kind: 'organization', slug: orgB }, [domain, other])
-    ).toEqual([]);
-    expect(
-      await domains.usableTrustedDomains({ kind: 'organization', slug: orgA }, [domain, other])
-    ).toEqual([domain]);
-    await setGrace(new Date(Date.now() + 86_400_000));
+      await domains.emailAllowedFor({ kind: 'workspace', slug: `${orgA}-shop` }, `a@${domain}`)
+    ).toBe(true);
   });
 
-  it('discovers SSO by verified domain, and by an unambiguous listing only during grace (DOM-03/04)', async () => {
+  it('discovers SSO by verified domain only (DOM-03, H-1)', async () => {
     await db().organization.update({
       where: { slug: orgA },
       data: { oidcConfig: ssoConfig([domain]) },
@@ -190,29 +183,14 @@ describe('Verified domains (DOM-01..05)', () => {
       organization: { slug: orgA },
     });
 
+    // A domain only listed as trusted (by one tenant or several) never routes.
     const unclaimed = `solo-${id}.example.test`;
     await db().organization.update({
       where: { slug: orgB },
       data: { oidcConfig: ssoConfig([domain, unclaimed]) },
     });
-    expect((await discover(`x@${unclaimed}`)).json().provider).toBe(`org-oidc:${orgB}`);
-
-    // A second tenant listing it makes it ambiguous.
-    await db().organization.update({
-      where: { slug: orgA },
-      data: { oidcConfig: ssoConfig([domain, unclaimed]) },
-    });
-    expect((await discover(`x@${unclaimed}`)).statusCode).toBe(404);
-
-    // After the grace period, only verified domains route.
-    await db().organization.update({
-      where: { slug: orgA },
-      data: { oidcConfig: ssoConfig([domain]) },
-    });
-    await setGrace(new Date(Date.now() - 1000));
     expect((await discover(`x@${unclaimed}`)).statusCode).toBe(404);
     expect((await discover(`x@${domain}`)).json().provider).toBe(`org-oidc:${orgA}`);
-    await setGrace(new Date(Date.now() + 86_400_000));
   });
 
   it('works for workspaces too', async () => {

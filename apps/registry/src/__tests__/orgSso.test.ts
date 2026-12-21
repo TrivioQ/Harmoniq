@@ -69,6 +69,11 @@ describe('Organization SSO and SCIM (M4.7b, ORG-05..07)', () => {
     expect((await api(alice, 'POST', '/api/orgs', { name: 'SSO Org', slug: org })).statusCode).toBe(
       201
     );
+    // H-1: the org's IdP signs in only emails on domains the organization verified.
+    const { id: organizationId } = await db().organization.findUniqueOrThrow({
+      where: { slug: org },
+    });
+    await fx.verifiedDomain({ organizationId }, domain);
     for (const slug of [inherits, own]) {
       const res = await api(alice, 'POST', `/api/orgs/${org}/workspaces`, { name: slug, slug });
       expect(res.statusCode).toBe(201);
@@ -161,8 +166,11 @@ describe('Organization SSO and SCIM (M4.7b, ORG-05..07)', () => {
     await orgLogin(email, []);
     expect((await orgMembership(email))?.role).toBe('org_admin');
 
-    // Untrusted domains without a matching group don't join.
-    await orgLogin(`eve-${Date.now()}@elsewhere.example.org`, []);
+    // H-1: emails outside the organization's verified domains are refused outright, even
+    // with a group that would grant access.
+    const stranger = await orgLogin(`eve-${Date.now()}@elsewhere.example.org`, ['eng']);
+    expect(stranger.statusCode).toBe(403);
+    expect(stranger.json().error.code).toBe('EMAIL_DOMAIN_NOT_VERIFIED');
     const strangers = await db().organizationMember.count({
       where: {
         organization: { slug: org },

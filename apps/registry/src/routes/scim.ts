@@ -58,6 +58,8 @@ interface ScimOps {
  */
 interface ScimContext {
   scope: { workspaceId: string } | { organizationId: string };
+  /** The workspace or organization this SCIM client provisions for (H-1). */
+  subject: SsoSubject;
   baseUrl: string;
   transaction<T>(fn: (tx: TenantTx, ops: ScimOps) => Promise<T>): Promise<T>;
   record(event: {
@@ -76,6 +78,7 @@ function workspaceScim(fastify: FastifyInstance, workspace: { id: string; slug: 
   const { systemDb, withTenant } = fastify.container;
   const context: ScimContext = {
     scope: { workspaceId: workspace.id },
+    subject: { kind: 'workspace', slug: workspace.slug },
     baseUrl: `${fastify.config.publicUrl}/scim/v2`,
     async transaction(fn) {
       let policy: ScimPolicy | undefined;
@@ -121,6 +124,7 @@ function orgScim(
   const { systemDb, withOrg } = fastify.container;
   const context: ScimContext = {
     scope: { organizationId: org.id },
+    subject: { kind: 'organization', slug: org.slug },
     baseUrl: `${fastify.config.publicUrl}/scim/v2/orgs/${encodeURIComponent(org.slug)}`,
     async transaction(fn) {
       const deprovisioned = new Set<string>();
@@ -415,6 +419,15 @@ const scimApi = (kind: 'workspace' | 'organization') => async (fastify: FastifyI
       .toLowerCase();
     if (!/^[^@\s]+@[^@\s]+$/.test(email)) {
       throw new ScimError(400, 'An email address is required (emails or userName)', 'invalidValue');
+    }
+    // H-1: users are global, so a tenant's SCIM client may only provision (and link to)
+    // accounts on domains that tenant verified, like its single sign-on.
+    if (!(await fastify.container.domains.emailAllowedFor(ctx(request).subject, email))) {
+      throw new ScimError(
+        403,
+        "The email's domain is not verified by this workspace or organization",
+        'invalidValue'
+      );
     }
     // Users are global; the SCIM user links the IdP account to one.
     const user =

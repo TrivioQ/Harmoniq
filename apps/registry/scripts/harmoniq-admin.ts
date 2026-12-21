@@ -12,6 +12,7 @@
  *   tsx scripts/harmoniq-admin.ts list-admins
  *   tsx scripts/harmoniq-admin.ts encryption-status
  *   tsx scripts/harmoniq-admin.ts reseal-secrets
+ *   tsx scripts/harmoniq-admin.ts sso-identities-audit
  *
  * In the registry image: `docker run --rm -e SYSTEM_DATABASE_URL=… harmoniq/registry
  * npx tsx scripts/harmoniq-admin.ts <command>`.
@@ -23,9 +24,19 @@ import {
   listAdmins,
   resetSetting,
   revokeSessions,
+  ssoBindingReport,
 } from '../src/services/adminRecovery';
 import { loadConfig } from '../src/config';
 import { resealAll, sealedValueReport } from '../src/services/reseal';
+
+/**
+ * The registry's configuration for the keyring only. A one-off command serves no
+ * requests, so it doesn't need TRUST_PROXY (required in production for the server, H-2).
+ */
+const cliEnv = (): NodeJS.ProcessEnv => ({
+  ...process.env,
+  TRUST_PROXY: process.env.TRUST_PROXY || 'false',
+});
 
 const USAGE = `Usage: harmoniq-admin <command>
 
@@ -34,7 +45,8 @@ const USAGE = `Usage: harmoniq-admin <command>
   revoke-sessions <email>   End every session of this account
   list-admins               List instance admins and the sign-in methods they have used
   encryption-status         Sealed values per encryption key (INST-26)
-  reseal-secrets            Re-seal every value with the first key of HARMONIQ_ENCRYPTION_KEYS`;
+  reseal-secrets            Re-seal every value with the first key of HARMONIQ_ENCRYPTION_KEYS
+  sso-identities-audit      Accounts a tenant's IdP or SCIM reached outside its verified domains (H-1)`;
 
 async function main(argv: string[]) {
   const [command, arg] = argv;
@@ -79,7 +91,7 @@ async function main(argv: string[]) {
         break;
       case 'encryption-status': {
         // The keyring comes from the same variables as the registry's.
-        const { encryptionKey } = loadConfig(process.env);
+        const { encryptionKey } = loadConfig(cliEnv());
         const report = await sealedValueReport(db, encryptionKey);
         console.table(report.keys);
         console.log(
@@ -91,9 +103,32 @@ async function main(argv: string[]) {
         break;
       }
       case 'reseal-secrets': {
-        const { encryptionKey } = loadConfig(process.env);
+        const { encryptionKey } = loadConfig(cliEnv());
         const result = await resealAll(db, encryptionKey);
         console.log(`Re-sealed ${result.resealed} value(s) with the active key.`, result.byModel);
+        break;
+      }
+      case 'sso-identities-audit': {
+        // Read-only: sign-in through these is already refused; review and remove them.
+        const findings = await ssoBindingReport(db);
+        if (!findings.length) {
+          console.log('No tenant SSO identity or SCIM user outside its verified domains.');
+          break;
+        }
+        console.table(
+          findings.map((f) => ({
+            kind: f.kind,
+            source: f.source,
+            email: f.email,
+            userId: f.userId,
+            createdAt: f.createdAt.toISOString(),
+            lastUsedAt: f.lastUsedAt?.toISOString() ?? '—',
+          }))
+        );
+        console.log(
+          `${findings.length} link(s) outside verified domains. Sign-in through them is refused; ` +
+            'check each account for sessions, MFA or memberships it should not have.'
+        );
         break;
       }
       default:

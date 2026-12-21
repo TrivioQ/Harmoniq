@@ -5,12 +5,14 @@
 import { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import {
+  AppError,
   BadRequestError,
   ConflictError,
   ForbiddenError,
   NotFoundError,
 } from '@harmoniq/core/dist/errors/AppError';
 import { IdentityError } from '@harmoniq/core/dist/ports/IdentityProvider';
+import { ssoScope } from '../plugins/authenticate';
 import type { AuthService } from '../services/authService';
 import { openSecret, sealSecret } from '../services/crypto';
 import {
@@ -20,6 +22,20 @@ import {
   otpauthUrl,
   verifyTotp,
 } from '../services/totp';
+
+/**
+ * M-3: routes that check a second-factor code, per user (or address before sign-in): 20
+ * a minute, on top of the per-account lockout. Runs after authentication to see the user.
+ */
+const SECOND_FACTOR_LIMIT = {
+  rateLimit: {
+    max: 20,
+    timeWindow: '1 minute',
+    hook: 'preHandler' as const,
+    keyGenerator: (request: FastifyRequest) =>
+      `2fa:${request.principal?.type === 'user' ? request.principal.id : request.ip}`,
+  },
+};
 
 const CodeSchema = z.object({ code: z.string().trim().min(6).max(32) });
 const EnableSchema = z.object({
@@ -39,12 +55,32 @@ export function accountRoutes(fastify: FastifyInstance, auth: AuthService) {
   const { systemDb, logger, settings } = fastify.container;
   const { encryptionKey } = fastify.config;
   const user = { preHandler: fastify.authenticate };
+  const secondFactor = { preHandler: fastify.authenticate, config: SECOND_FACTOR_LIMIT };
 
   const me = (request: FastifyRequest) => {
     const principal = request.principal!;
     if (principal.type !== 'user') throw new BadRequestError('This needs a user session');
     return principal;
   };
+  /**
+   * H-1: the account itself (second factor, re-authentication) is never managed from a
+   * session a workspace's or organization's IdP vouched for: that IdP's admins control
+   * what it asserts. Sign in another way to change it.
+   */
+  const ownAccount = (request: FastifyRequest) => {
+    const principal = me(request);
+    if (ssoScope(principal)) {
+      throw new AppError(
+        'SSO_SCOPED',
+        'This session comes from a single sign-on and cannot change the account; sign in another way',
+        403
+      );
+    }
+    return principal;
+  };
+  /** H-1: a single sign-on session sees and ends only sessions from that same sign-on. */
+  const sessionScope = (principal: ReturnType<typeof me>) =>
+    ssoScope(principal) ? principal.provider : undefined;
   const client = (request: FastifyRequest) => ({
     ip: request.ip,
     userAgent: request.headers['user-agent'],
@@ -54,7 +90,9 @@ export function accountRoutes(fastify: FastifyInstance, auth: AuthService) {
 
   fastify.get('/api/me/sessions', user, async (request) => {
     const principal = me(request);
-    return { sessions: await auth.listSessions(principal.id, principal.sessionId) };
+    return {
+      sessions: await auth.listSessions(principal.id, principal.sessionId, sessionScope(principal)),
+    };
   });
 
   fastify.delete<{ Params: { id: string } }>(
@@ -62,7 +100,7 @@ export function accountRoutes(fastify: FastifyInstance, auth: AuthService) {
     user,
     async (request, reply) => {
       const principal = me(request);
-      if (!(await auth.endSession(principal.id, request.params.id))) {
+      if (!(await auth.endSession(principal.id, request.params.id, sessionScope(principal)))) {
         throw new NotFoundError('Session not found');
       }
       fastify.forgetSession(request.params.id);
@@ -78,8 +116,9 @@ export function accountRoutes(fastify: FastifyInstance, auth: AuthService) {
     async (request) => {
       const principal = me(request);
       const keep = request.query.includeCurrent === 'true' ? undefined : principal.sessionId;
-      const sessions = await auth.listSessions(principal.id);
-      const ended = await auth.endSessions(principal.id, keep);
+      const only = sessionScope(principal);
+      const sessions = await auth.listSessions(principal.id, undefined, only);
+      const ended = await auth.endSessions(principal.id, keep, only);
       for (const s of sessions) if (s.id !== keep) fastify.forgetSession(s.id);
       logger.info(`auth.sessions_ended user=${principal.id} count=${ended}`);
       return { ended };
@@ -92,8 +131,8 @@ export function accountRoutes(fastify: FastifyInstance, auth: AuthService) {
    * Proves it is still you with a code (TOTP or recovery): this session's new tokens count
    * as re-authenticated now, for destructive admin actions. Without MFA, sign in again.
    */
-  fastify.post('/api/auth/reauth', user, async (request, reply) => {
-    const principal = me(request);
+  fastify.post('/api/auth/reauth', secondFactor, async (request, reply) => {
+    const principal = ownAccount(request);
     const body = z
       .object({ code: z.string().trim().min(6).max(32), refreshToken: z.string().min(1).max(200) })
       .parse(request.body);
@@ -121,7 +160,7 @@ export function accountRoutes(fastify: FastifyInstance, auth: AuthService) {
   const account = (id: string) => systemDb.user.findUniqueOrThrow({ where: { id } });
 
   fastify.get('/api/me/mfa', user, async (request) => {
-    const u = await account(me(request).id);
+    const u = await account(ownAccount(request).id);
     return {
       enabled: !!u.mfaEnabledAt,
       enabledAt: u.mfaEnabledAt?.toISOString() ?? null,
@@ -133,7 +172,7 @@ export function accountRoutes(fastify: FastifyInstance, auth: AuthService) {
 
   /** A new secret to scan (replaces an unfinished setup); MFA is on after `enable`. */
   fastify.post('/api/me/mfa/setup', user, async (request) => {
-    const principal = me(request);
+    const principal = ownAccount(request);
     const u = await account(principal.id);
     if (u.mfaEnabledAt) throw new ConflictError('MFA is already on; turn it off first');
     const secret = newTotpSecret();
@@ -145,8 +184,8 @@ export function accountRoutes(fastify: FastifyInstance, auth: AuthService) {
   });
 
   /** Confirms the app works with a code; returns recovery codes (shown once). */
-  fastify.post('/api/me/mfa/enable', user, async (request) => {
-    const principal = me(request);
+  fastify.post('/api/me/mfa/enable', secondFactor, async (request) => {
+    const principal = ownAccount(request);
     const body = EnableSchema.parse(request.body);
     const u = await account(principal.id);
     if (u.mfaEnabledAt) throw new ConflictError('MFA is already on');
@@ -171,9 +210,9 @@ export function accountRoutes(fastify: FastifyInstance, auth: AuthService) {
   });
 
   /** New recovery codes (the old ones stop working); needs a current code. */
-  fastify.post('/api/me/mfa/recovery-codes', user, async (request) => {
+  fastify.post('/api/me/mfa/recovery-codes', secondFactor, async (request) => {
     const { code } = CodeSchema.parse(request.body);
-    const u = await account(me(request).id);
+    const u = await account(ownAccount(request).id);
     if (!u.mfaEnabledAt) throw new ConflictError('MFA is off');
     if (!(await auth.checkSecondFactor(u, code)))
       throw new ForbiddenError('That code is not valid');
@@ -187,9 +226,9 @@ export function accountRoutes(fastify: FastifyInstance, auth: AuthService) {
   });
 
   /** Turns MFA off; needs a current code or a recovery code. */
-  fastify.delete('/api/me/mfa', user, async (request, reply) => {
+  fastify.delete('/api/me/mfa', secondFactor, async (request, reply) => {
     const { code } = CodeSchema.parse(request.body ?? {});
-    const u = await account(me(request).id);
+    const u = await account(ownAccount(request).id);
     if (!u.mfaEnabledAt) throw new ConflictError('MFA is off');
     if (!(await auth.checkSecondFactor(u, code)))
       throw new ForbiddenError('That code is not valid');

@@ -50,7 +50,13 @@ describe('SCIM 2.0 provisioning (M4.6, SSO-24/25/28)', () => {
     const { workspace } = await fx.workspace();
     ws = workspace.slug;
     workspaceId = workspace.id;
-    const o = await fx.user();
+    // H-1: SCIM provisions only emails on domains the workspace verified; the owner's
+    // account is on it too, so the IdP may provision (and link) it.
+    await fx.verifiedDomain({ workspaceId }, domain);
+    const o = await app.container.systemDb.user.update({
+      where: { id: (await fx.user()).id },
+      data: { email: `owner-${Date.now()}@${domain}` },
+    });
     ownerEmail = o.email;
     await fx.member(workspace.id, o.id, 'owner');
     owner = await fx.session(o);

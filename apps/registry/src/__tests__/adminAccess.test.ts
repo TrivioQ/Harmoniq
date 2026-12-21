@@ -304,9 +304,12 @@ describe('Instance admin access (INST-31..33)', () => {
       expect.arrayContaining([expect.objectContaining({ email, role: 'instance_support' })])
     );
     const auth = new AuthService(db(), app.config.jwtSecret, app.container.logger);
-    await auth.completeLogin(
+    // A tenant IdP allowed to vouch for the email (H-1) still can't accept the invitation.
+    await auth.login(
       { providerUserId: `sso-${email}`, email, emailVerified: true },
-      'oidc:some-ws'
+      'oidc:some-ws',
+      {},
+      { emailAllowed: async () => true }
     );
     const user = await db().user.findUniqueOrThrow({ where: { email } });
     expect(await db().instanceAdmin.findUnique({ where: { userId: user.id } })).toBeNull();
