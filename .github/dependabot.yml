@@ -1,0 +1,29 @@
+# Security audit 2026-12 (M-2, M-5, L-6): keep the runtime, dependencies and CI actions
+# patched. Pull requests arrive weekly; security updates as soon as advisories appear.
+version: 2
+updates:
+  - package-ecosystem: npm # pnpm workspaces (pnpm-lock.yaml)
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+
+  # Base images are pinned by digest; this proposes new digests and versions.
+  - package-ecosystem: docker
+    directories:
+      - /apps/registry
+      - /apps/web
+    schedule:
+      interval: weekly
+
+  # Actions are pinned to commit SHAs; this proposes new SHAs (with their version comments).
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ['*']

@@ -1,7 +1,8 @@
 # Harmoniq registry. Build from the repository root:
 #   docker build -f apps/registry/Dockerfile -t harmoniq/registry .
 # The same image runs migrations (see docker/docker-compose.yml, service `migrate`).
-FROM node:20-alpine AS base
+# M-2: Node.js 24 LTS, pinned by digest (Dependabot proposes updates).
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS base
 # Prisma's query engine needs OpenSSL on Alpine.
 RUN apk add --no-cache openssl && corepack enable
 ENV HUSKY=0
