@@ -13,6 +13,15 @@
   "readme": "none",
   "excludePrivate": true,
   "excludeInternal": true,
+  "externalSymbolLinkMappings": {
+    "@types/react": {
+      "React.Component.render": "https://react.dev/reference/react/Component#render",
+      "React.Component.setState": "https://react.dev/reference/react/Component#setstate",
+      "React.ComponentLifecycle.componentDidMount": "https://react.dev/reference/react/Component#componentdidmount",
+      "React.NewLifecycle.getSnapshotBeforeUpdate": "https://react.dev/reference/react/Component#getsnapshotbeforeupdate",
+      "React.StaticLifecycle.getDerivedStateFromProps": "https://react.dev/reference/react/Component#static-getderivedstatefromprops"
+    }
+  },
   "treatWarningsAsErrors": true,
   "validation": { "notExported": true, "invalidLink": true, "notDocumented": false }
 }
