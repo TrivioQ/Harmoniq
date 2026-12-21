@@ -73,6 +73,34 @@ YES — see the change history entry below.
 
 ## Change History
 
+### 2026-12-20 — Security audit fixes: tenant SSO binding, MFA lockout, SAML replay, your data
+
+**Type:** security
+**PR / Branch:** `fix/security-audit-2026-12`
+**Refs:** SSO-01, SSO-09, SSO-14, SES-02, SES-03, INST-32, H-1, M-3, M-4, L-9 (security audit 2026-12)
+
+#### What changed
+
+- **H-1:** a workspace's or organization's own IdP (OIDC or SAML) signs in only emails on domains that tenant verified by DNS, on every sign-in, so it can no longer bind to another tenant's account. Refused sign-ins answer `403 EMAIL_DOMAIN_NOT_VERIFIED`. `AuthService.login` fails closed when a tenant sign-in comes without its domain check. SCIM `POST /Users` applies the same rule.
+- **H-1:** sessions from a tenant's IdP cannot manage the account: `/api/me/mfa*`, `POST /api/auth/reauth`, `GET /api/me/export` and `DELETE /api/me` answer `403 SSO_SCOPED`. Their session list shows, and ends, only sessions from the same sign-on.
+- **M-3:** wrong second-factor codes count per account. After 5, every code is refused for 15 minutes, doubling with each lockout in a row up to 24 hours (`429 MFA_LOCKED` with `Retry-After`). A right code resets the count; an instance admin's MFA reset ends a lockout. Code routes also have a per-user limit of 20 a minute. Migration: `User.mfaFailedAttempts`, `mfaLockedUntil`, `mfaLockouts`.
+- **M-4:** each SAML assertion signs in once (its ID is remembered, in Redis across replicas, longer than it can be valid), and assertions older than 5 minutes are refused.
+- **L-9:** `GET /api/me/export` (JSON, no secrets) and `DELETE /api/me` (typed email, recent sign-in, refused while the last owner or admin of anything). `auth.sso_login` audit events store the user id, not the email.
+- `harmoniq-admin sso-identities-audit` lists tenant-SSO identities and SCIM users outside their tenant's verified domains (links made before the fix).
+
+#### Why
+
+Security audit 2026-12. Before H-1, any workspace admin could point an IdP at another tenant's user and then enrol MFA on their account, or list and end their sessions.
+
+#### Breaking changes
+
+- Tenant SSO and SCIM need verified domains (see [tenant administration](./tenant-administration.md)); the DOM-04 grace period is gone.
+- Sessions from a tenant's IdP can't manage MFA or re-authenticate.
+
+#### Testing
+
+Integration: `ssoAccountBinding.test.ts` (fails without the fix), `identitySecurity.test.ts` (lockout), `saml.test.ts` (replay), `accountData.test.ts`, `cacheAdapters.test.ts`; existing SSO, SCIM and invitation tests verify their domains first.
+
 ### 2026-10-12 — Session limits, sessions, MFA and suspension (Phase 9.7)
 
 **Type:** feature  

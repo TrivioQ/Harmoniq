@@ -78,6 +78,26 @@ None. `STORAGE_ADAPTER` env var continues to work as the bootstrap default. Exis
 
 ## Change History
 
+### 2026-12-20 — Admin checks on workspace storage (M-1)
+
+**Type:** security
+**PR / Branch:** `fix/security-audit-2026-12`
+**Refs:** BYOB-01..06, INST-31, INST-32, M-1 (security audit 2026-12)
+
+#### What changed
+
+- Instance owners reaching `/api/workspaces/:ws/storage` as instance admins pass the same checks as on `/api/admin`: the admin IP allowlist, admin MFA (`HARMONIQ_ADMIN_REQUIRE_MFA`) and, for changes, a re-authentication in the last 10 minutes. The checks live in one function used by both.
+- When the checks fail, the request continues as the user's own membership, if any. Otherwise it answers with the reason (`ADMIN_MFA_REQUIRED`, `IP_NOT_ALLOWED`, `REAUTH_REQUIRED`).
+- Sessions from a tenant's IdP never act as instance admins there.
+
+#### Why
+
+That route skipped the controls `/api/admin` enforces. A stolen instance-owner session without MFA could point any tenant's manifests at another bucket.
+
+#### Testing
+
+`adminAccess.test.ts` (Instance admins on workspace storage).
+
 ### 2026-10-13 — Phase 9.10: system admin dashboard and operations
 
 **Type:** feature  

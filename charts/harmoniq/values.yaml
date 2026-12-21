@@ -40,6 +40,11 @@ registry:
   # Extra environment (e.g. SMTP_URL from a Secret via extraEnvFrom).
   extraEnv: []
   extraEnvFrom: []
+  # Writable volumes (the root filesystem is read-only), e.g. for STORAGE_ADAPTER=local:
+  #   extraVolumes: [{ name: storage, persistentVolumeClaim: { claimName: harmoniq-storage } }]
+  #   extraVolumeMounts: [{ name: storage, mountPath: /data/storage }]  # + LOCAL_STORAGE_DIR
+  extraVolumes: []
+  extraVolumeMounts: []
 
 web:
   replicaCount: 2

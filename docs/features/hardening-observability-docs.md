@@ -33,6 +33,38 @@ This feature completes the MVP phase of the Harmoniq Registry by ensuring it is 
 
 ## Change History
 
+### 2026-12-20 — Security audit hardening: client IPs, runtime, dependencies, CI, chart
+
+**Type:** security
+**PR / Branch:** `fix/security-audit-2026-12`
+**Refs:** H-2, M-2, M-5, L-1, L-4, L-5, L-6, L-7, L-8 (security audit 2026-12)
+
+#### What changed
+
+- **H-2:** `TRUST_PROXY` is required in production: addresses or CIDRs of the dashboard and load balancers, or `false`. `true` and hop counts are refused (Fastify ignores hop counts). The dashboard sends the registry one client address, the entry its own proxies appended (`HARMONIQ_TRUSTED_PROXY_HOPS`, default 1), on every call including exports. Helm: `registry.trustProxy` (required) and `web.trustedProxyHops`.
+- **M-2:** images run Node.js 24 LTS, pinned by digest; CI uses Node.js 24. Dependabot proposes npm, Docker and Actions updates weekly.
+- **M-5:** `fastify` 5.12.6+, `nodemailer` 10.1.4+ and overrides for `fast-uri`, `ip-address`, `fast-xml-parser`, `semver`, `uuid`, `glob` and `minimatch`. CI fails on moderate advisories in production dependencies (2 low remain: `esbuild` dev server on Windows, `@ai-sdk` inside the API docs UI).
+- **L-1:** the default write limit counts per verified caller (else per address), after authentication. Writes refused for bad credentials count per address and get `429` before any credential check once over the budget.
+- **L-4:** both loggers redact credentials (Authorization, cookies, the internal header, tokens, secrets, private keys).
+- **L-5:** `/docs` stays public: risk accepted. The project is open source, the same document is committed (`docs/openapi.json`), and the dashboard's API reference reads it.
+- **L-6:** actions pinned to commit SHAs; CI's token is read-only by default.
+- **L-7:** chart: read-only root filesystem (emptyDir for `/tmp` and the Next.js cache), `RuntimeDefault` seccomp, optional NetworkPolicies (`networkPolicy.enabled`), `image.digests`. The dashboard sends `Strict-Transport-Security`.
+- **L-8:** the daily `ops.retention` job removes email sign-in codes a day after they expire and sessions (refresh-token families) 30 days after they end, whole families only.
+
+#### Why
+
+Security audit 2026-12: with the old proxy default, any client on a private network could choose its own IP, defeating organization and admin IP allowlists, per-IP limits and audit IPs. Node.js 20 is end of life.
+
+#### Breaking changes
+
+- Production registries refuse to start without `TRUST_PROXY`; the Helm chart refuses to render without `registry.trustProxy`.
+- Containers run with a read-only root filesystem; the `local` storage adapter needs a writable volume (`registry.extraVolumes`).
+- The Compose demo pins its network to `172.28.0.0/24`: recreate it once (`pnpm docker:down && pnpm docker:up`).
+
+#### Testing
+
+`config.test.ts`, `writeRateLimit.test.ts`, `logRedaction.test.ts`, `operations.test.ts`; web `clientIp.test.ts`; `helm lint` and `helm template` in CI (including the refusal without `trustProxy`).
+
 ### 2026-12-20 — Dependency audit: Next.js, undici, Vite, zod 4
 
 **Type:** security

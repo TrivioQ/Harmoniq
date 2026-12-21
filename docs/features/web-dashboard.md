@@ -38,6 +38,23 @@ The Web Dashboard is a Next.js App Router application that provides the primary 
 
 ## Change History
 
+### 2026-12-20 — Client address, HSTS and "Your data" (H-2, L-7, L-9)
+
+**Type:** security, feature
+**PR / Branch:** `fix/security-audit-2026-12`
+**Refs:** H-2, L-7, L-9 (security audit 2026-12)
+
+#### What changed
+
+- **H-2:** the dashboard sends the registry one client address, the `X-Forwarded-For` entry its own proxies appended (`HARMONIQ_TRUSTED_PROXY_HOPS`, default 1; `0` when browsers connect directly), never the browser's header. This applies to every registry call, the session refresh in `proxy.ts` and the export downloads (`lib/clientIp.ts`).
+- **L-7:** `Strict-Transport-Security` on every page.
+- **L-9:** the account page's **Your data** section has a JSON download (`/api/account-export`) and account deletion (typed email, then sign-out). A recent sign-in is required, and the page says so when one is needed.
+- Sessions from a workspace's or organization's SSO, which can't change the account (H-1), see a note instead of the MFA and data controls.
+
+#### Testing
+
+`clientIp.test.ts`, `accountData.test.ts`.
+
 ### 2026-12-20 — Redesign: themes, sidebar shell, sign-up
 
 **Type:** feature
