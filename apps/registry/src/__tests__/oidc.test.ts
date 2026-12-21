@@ -121,7 +121,13 @@ describe('OIDC single sign-on (M4.4, SSO-01..08, 21..28)', () => {
     const audit = await app.container.systemDb.auditEvent.findFirst({
       where: { workspaceId, action: 'auth.sso_login' },
     });
-    expect(audit?.metadata).toMatchObject({ email, role: 'admin', change: 'joined' });
+    expect(audit?.metadata).toMatchObject({ role: 'admin', change: 'joined' });
+    // L-9: the log keeps the user's id, not their email; reading it shows the email.
+    expect(audit?.metadata).not.toHaveProperty('email');
+    const log = (
+      await api(owner, 'GET', `/api/workspaces/${ws}/audit?action=auth.sso_login`)
+    ).json();
+    expect(log.events[0].resource).toMatchObject({ type: 'user', label: email, deleted: false });
 
     // Groups change at the IdP: the role follows on the next login.
     await ssoLogin({ sub: 'idp-ana', email, email_verified: true, groups: ['engineers'] });

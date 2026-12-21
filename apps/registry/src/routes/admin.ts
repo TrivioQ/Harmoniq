@@ -3,6 +3,7 @@
 
 /* eslint-disable no-restricted-syntax -- MT-09: instance administration spans every tenant (INST-05) */
 
+import { deleteAccount } from '../services/accountDeletion';
 import { attention, trends } from '../services/overview';
 import { SUPPORT_GRANT_MAX_HOURS, auditInTenant } from '../services/supportGrants';
 import {
@@ -981,35 +982,10 @@ const adminRoutes: FastifyPluginAsync = async (fastify) => {
       if (user.id === request.principal!.id) {
         throw new BadRequestError('Instance admins cannot delete their own account here');
       }
-      const owned = await systemDb.workspaceMember.findMany({
-        where: { userId: user.id, role: 'owner' },
-        include: { workspace: { select: { slug: true } } },
-      });
-      const lastOwnerOf: string[] = [];
-      for (const m of owned) {
-        const owners = await systemDb.workspaceMember.count({
-          where: { workspaceId: m.workspaceId, role: 'owner', joinedAt: { not: null } },
-        });
-        if (owners <= 1) lastOwnerOf.push(m.workspace.slug);
-      }
-      const adminOf = await systemDb.organizationMember.findMany({
-        where: { userId: user.id, role: 'org_admin', organization: { deletedAt: null } },
-        include: { organization: { select: { slug: true } } },
-      });
-      const lastAdminOf: string[] = [];
-      for (const m of adminOf) {
-        const admins = await systemDb.organizationMember.count({
-          where: { organizationId: m.organizationId, role: 'org_admin' },
-        });
-        if (admins <= 1) lastAdminOf.push(m.organization.slug);
-      }
-      if (lastOwnerOf.length || lastAdminOf.length) {
-        throw new ConflictError(
-          `Transfer ownership first: last owner of ${lastOwnerOf.join(', ') || 'no workspace'}, last admin of ${lastAdminOf.join(', ') || 'no organization'}`
-        );
-      }
-      // Cascades: identities, refresh tokens, memberships, API keys, admin grant, SCIM links.
-      await systemDb.user.delete({ where: { id: user.id } });
+      // Refused while they're the last owner or admin of anything (shared with self-service
+      // deletion, L-9). Cascades: identities, sessions, memberships, keys, grants, SCIM links.
+      await deleteAccount(systemDb, user.id);
+      fastify.forgetApiKeys();
       // Pseudonymous: the id only, never the email.
       await instanceAudit(request, {
         action: 'instance.user_delete',

@@ -10,7 +10,12 @@ import { getTranslations } from 'next-intl/server';
 import type { SessionResponse } from '@harmoniq/core/dist/schemas/AuthSchemas';
 import type { ActionResult } from '@/lib/actionResult';
 import { RegistryError, authedFetch } from '@/lib/registry';
-import { MFA_SETUP_COOKIE, REFRESH_COOKIE, setSessionCookies } from '@/lib/session';
+import {
+  MFA_SETUP_COOKIE,
+  REFRESH_COOKIE,
+  clearSessionCookies,
+  setSessionCookies,
+} from '@/lib/session';
 import { isProductionEnv } from '@/lib/env';
 
 // SES-02/03: the signed-in user's sessions and second factor.
@@ -136,4 +141,33 @@ export async function reauthAction(_prev: ActionResult, form: FormData): Promise
     },
     (t) => ({ status: 'success', message: t('reauthenticated') })
   );
+}
+
+/**
+ * L-9: erases the signed-in user's account (they type their email to confirm), then signs
+ * this browser out. The registry asks for a recent sign-in first (REAUTH_REQUIRED).
+ */
+export async function deleteAccountAction(
+  _prev: ActionResult,
+  form: FormData
+): Promise<ActionResult> {
+  const t = await getTranslations('Actions');
+  try {
+    await authedFetch('/api/me', {
+      method: 'DELETE',
+      body: { confirm: String(form.get('confirm') ?? '').trim() },
+    });
+  } catch (err) {
+    if (err instanceof RegistryError && err.code === 'REAUTH_REQUIRED') {
+      return { status: 'error', message: t('accountDeleteReauth') };
+    }
+    return {
+      status: 'error',
+      message: err instanceof RegistryError ? err.message : t('unexpectedError'),
+    };
+  }
+  const store = await cookies();
+  // The account and its sessions are gone; clear this browser's too.
+  clearSessionCookies(store);
+  redirect('/auth/login');
 }

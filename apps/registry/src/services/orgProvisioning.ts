@@ -324,8 +324,8 @@ export async function provisionOrgSsoMember(
         resourceType: 'user',
         resourceId: userId,
         ip,
+        // L-9: the user's id (resourceId), not their email (see auth.sso_login in sso.ts).
         metadata: {
-          email: info.email,
           provider: providerId,
           groups: info.groups ?? [],
           ...(result && { member: result.member }),

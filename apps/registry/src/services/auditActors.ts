@@ -106,6 +106,22 @@ export function actorOf(known: Actors, ref: Ref): Actor {
 }
 
 /**
+ * L-9: events about a user (e.g. `auth.sso_login`) keep the user's id, not their email;
+ * these refs let `resolveActors` read the email when the log is read, so an erased user
+ * shows pseudonymously instead of by an email the log kept.
+ */
+export const userResources = (events: Array<{ resourceType: string; resourceId: string }>): Ref[] =>
+  events
+    .filter((e) => e.resourceType === 'user')
+    .map((e) => ({ actorType: 'user' as ActorType, actorId: e.resourceId }));
+
+/** The user an event is about, labelled like an actor; undefined for other resources. */
+export const resourceOf = (known: Actors, e: { resourceType: string; resourceId: string }) =>
+  e.resourceType === 'user'
+    ? actorOf(known, { actorType: 'user', actorId: e.resourceId })
+    : undefined;
+
+/**
  * AUD-08: the `actor` filter is an id or an email (case-insensitive). An email nobody
  * has matches nothing.
  */

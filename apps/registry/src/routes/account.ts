@@ -13,6 +13,8 @@ import {
 } from '@harmoniq/core/dist/errors/AppError';
 import { IdentityError } from '@harmoniq/core/dist/ports/IdentityProvider';
 import { ssoScope } from '../plugins/authenticate';
+import { deleteAccount } from '../services/accountDeletion';
+import { REAUTH_WINDOW_MS } from '../services/adminAccess';
 import { type AuthService, MfaLockedError } from '../services/authService';
 import { openSecret, sealSecret } from '../services/crypto';
 import {
@@ -36,6 +38,11 @@ const SECOND_FACTOR_LIMIT = {
       `2fa:${request.principal?.type === 'user' ? request.principal.id : request.ip}`,
   },
 };
+
+const DeleteAccountSchema = z.object({
+  /** The account's email address, typed again. */
+  confirm: z.string().trim().toLowerCase(),
+});
 
 const CodeSchema = z.object({ code: z.string().trim().min(6).max(32) });
 const EnableSchema = z.object({
@@ -124,6 +131,125 @@ export function accountRoutes(fastify: FastifyInstance, auth: AuthService) {
       return { ended };
     }
   );
+
+  // ─── Your data (L-9: GDPR Art. 15, 17, 20) ──────────────────────────────────
+
+  /** Everything the instance holds about the signed-in user, as JSON (no secrets). */
+  fastify.get('/api/me/export', user, async (request, reply) => {
+    const principal = ownAccount(request);
+    const u = await systemDb.user.findUniqueOrThrow({
+      where: { id: principal.id },
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        avatarUrl: true,
+        createdAt: true,
+        lastLoginAt: true,
+        mfaEnabledAt: true,
+        Identities: {
+          select: { provider: true, email: true, createdAt: true, lastUsedAt: true },
+        },
+        WorkspaceMembers: {
+          select: { role: true, joinedAt: true, workspace: { select: { slug: true, name: true } } },
+        },
+        OrganizationMembers: {
+          select: { role: true, organization: { select: { slug: true, name: true } } },
+        },
+        ApiKeys: {
+          select: {
+            name: true,
+            prefix: true,
+            scopes: true,
+            createdAt: true,
+            lastUsedAt: true,
+            expiresAt: true,
+            revokedAt: true,
+            workspace: { select: { slug: true } },
+          },
+        },
+        InstanceAdmin: { select: { role: true, createdAt: true, revokedAt: true } },
+      },
+    });
+    const [sessions, signIns] = await Promise.all([
+      auth.listSessions(principal.id, principal.sessionId),
+      systemDb.signInEvent.findMany({
+        where: { OR: [{ userId: u.id }, { email: u.email }] },
+        select: {
+          method: true,
+          success: true,
+          reason: true,
+          ip: true,
+          userAgent: true,
+          createdAt: true,
+        },
+        orderBy: { createdAt: 'desc' },
+        take: 1000,
+      }),
+    ]);
+    const {
+      Identities,
+      WorkspaceMembers,
+      OrganizationMembers,
+      ApiKeys,
+      InstanceAdmin,
+      ...profile
+    } = u;
+    logger.info(`auth.account_exported user=${u.id}`);
+    return reply
+      .header('Content-Disposition', 'attachment; filename="harmoniq-account.json"')
+      .header('Cache-Control', 'no-store')
+      .send({
+        exportedAt: new Date().toISOString(),
+        profile: { ...profile, mfaEnabled: !!profile.mfaEnabledAt },
+        identities: Identities,
+        workspaces: WorkspaceMembers.map((m) => ({
+          ...m.workspace,
+          role: m.role,
+          joinedAt: m.joinedAt,
+        })),
+        organizations: OrganizationMembers.map((m) => ({ ...m.organization, role: m.role })),
+        apiKeys: ApiKeys.map(({ workspace, ...k }) => ({ ...k, workspace: workspace.slug })),
+        instanceAdmin: InstanceAdmin,
+        sessions,
+        signIns,
+      });
+  });
+
+  /**
+   * Erases the signed-in user's account (GDPR Art. 17), as an instance admin can. Needs the
+   * email typed again and a recent sign-in or re-authentication; refused while the user is
+   * the last owner or admin of anything (transfer first). Audit events keep only the id.
+   */
+  fastify.delete('/api/me', user, async (request, reply) => {
+    const principal = ownAccount(request);
+    const { confirm } = DeleteAccountSchema.parse(request.body ?? {});
+    if (confirm !== principal.email.toLowerCase()) {
+      throw new BadRequestError('Type your email address to confirm');
+    }
+    if (!principal.reauthAt || Date.now() - principal.reauthAt > REAUTH_WINDOW_MS) {
+      throw new AppError(
+        'REAUTH_REQUIRED',
+        'Confirm it is you (sign in again, or re-authenticate) before deleting your account',
+        403
+      );
+    }
+    await deleteAccount(systemDb, principal.id);
+    fastify.forgetApiKeys();
+    if (principal.sessionId) fastify.forgetSession(principal.sessionId);
+    await systemDb.instanceAuditEvent.create({
+      data: {
+        actorType: 'user',
+        actorId: principal.id,
+        action: 'user.self_delete',
+        resourceType: 'user',
+        resourceId: principal.id,
+        ip: request.ip,
+      },
+    });
+    logger.info(`auth.account_deleted user=${principal.id}`);
+    return reply.code(204).send();
+  });
 
   // ─── Re-authentication (INST-32) ──────────────────────────────────────────
 

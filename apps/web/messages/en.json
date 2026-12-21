@@ -529,7 +529,8 @@
     "supportEnded": "Support access ended.",
     "emailChangeSent": "A confirmation link was sent to {email}. The address changes once it is used.",
     "mergeTargetNotFound": "No account uses {email}.",
-    "usersMerged": "Accounts merged."
+    "usersMerged": "Accounts merged.",
+    "accountDeleteReauth": "For your safety, sign in again (or confirm a code), then delete your account within 10 minutes."
   },
   "Audit": {
     "apiKeyActor": "API key",
@@ -1656,7 +1657,17 @@
     "step3": "Enter the 6-digit code the app shows.",
     "qr": "QR code for your authenticator app",
     "manualKey": "Key:",
-    "confirm": "Turn on"
+    "confirm": "Turn on",
+    "managedBySso": "This session came through your organization’s single sign-on, which can’t change the account itself. Sign in with email or GitHub to manage it.",
+    "data": "Your data",
+    "download": "Download your data",
+    "downloadIntro": "Your profile, sign-in methods, memberships, API keys (names only), sessions and recent sign-ins, as a JSON file.",
+    "downloadSubmit": "Download",
+    "deleteTitle": "Delete your account",
+    "deleteIntro": "Removes your account, sign-in methods, sessions, memberships and API keys. Transfer what you own first. Audit logs keep a pseudonymous id, not your email.",
+    "deleteEmail": "Your email address",
+    "deleteSubmit": "Delete account",
+    "deleteConfirm": "Delete your account for good? This can’t be undone."
   },
   "OrgIntegrations": {
     "title": "Integrations",

@@ -274,8 +274,9 @@ export async function provisionSsoMember(
         action: 'auth.sso_login',
         resourceType: 'user',
         resourceId: userId,
+        // L-9: the user's id (resourceId), not their email: the log is kept for years and
+        // can't be rewritten (hash chain); lists show the current email, or a pseudonym.
         metadata: {
-          email: info.email,
           provider: providerId,
           groups: info.groups ?? [],
           role,
