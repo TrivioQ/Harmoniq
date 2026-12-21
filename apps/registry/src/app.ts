@@ -122,6 +122,7 @@ export async function buildApp() {
   }) as unknown as FastifyInstance;
 
   app.decorate('config', config);
+  for (const warning of config.warnings) app.log.warn(warning);
   app.addHook('onRequest', async (request, reply) => {
     reply.header('X-Request-Id', request.id);
   });

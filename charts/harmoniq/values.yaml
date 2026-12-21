@@ -20,6 +20,11 @@ registry:
   # More than one replica needs Redis (env.CACHE_ADAPTER=redis), so caches agree.
   replicaCount: 2
   port: 4000
+  # Required (TRUST_PROXY): the addresses or CIDRs of the peers allowed to set
+  # X-Forwarded-For, i.e. the dashboard pods and the ingress controller, usually the
+  # cluster's pod CIDR (e.g. "10.42.0.0/16"). Per-IP rate limits, organization and admin IP
+  # allowlists and audit IPs depend on it. "false" when nothing proxies the registry.
+  trustProxy: ""
   # INST-25: serve /metrics on this port only (inside the cluster; the ingress routes the
   # API port). Empty: /metrics on the API port, which answers 403 unless a scrape token is
   # set (HARMONIQ_METRICS_TOKEN in a Secret, referenced with extraEnvFrom) or
@@ -35,6 +40,11 @@ registry:
 web:
   replicaCount: 2
   port: 3000
+  # HARMONIQ_TRUSTED_PROXY_HOPS: proxies in front of the dashboard that append to
+  # X-Forwarded-For (1: the ingress). The dashboard passes the registry the address the
+  # nearest one vouches for, never what the browser wrote. 0 when browsers reach the
+  # dashboard directly.
+  trustedProxyHops: 1
   resources:
     requests: { cpu: 100m, memory: 256Mi }
     limits: { memory: 512Mi }

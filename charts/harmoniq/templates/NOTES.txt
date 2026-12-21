@@ -13,3 +13,9 @@ WARNING: {{ .Values.registry.replicaCount }} registry replicas without Redis: se
 
 First boot: open {{ .Values.urls.web }}/admin/setup with the setup token.
 {{- end }}
+{{- if and (not .Values.ingress.enabled) (gt (int .Values.web.trustedProxyHops) 0) }}
+
+NOTE: the chart's ingress is off, and web.trustedProxyHops is {{ .Values.web.trustedProxyHops }}. Make sure exactly that
+many proxies in front of the dashboard append to X-Forwarded-For (overwrite, not pass through), or
+browsers can choose the address the registry sees. With no proxy, set web.trustedProxyHops=0.
+{{- end }}

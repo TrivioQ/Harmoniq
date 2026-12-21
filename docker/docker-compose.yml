@@ -93,6 +93,9 @@ services:
       OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
       OIDC_DISPLAY_NAME: ${OIDC_DISPLAY_NAME:-Single sign-on}
       HARMONIQ_AUTH_METHODS: ${HARMONIQ_AUTH_METHODS:-}
+      # H-2: only the dashboard (its fixed address below) may tell the registry who the
+      # browser is. Requests to the published port come from the gateway: not trusted.
+      TRUST_PROXY: ${TRUST_PROXY:-172.28.0.10}
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -114,6 +117,12 @@ services:
       REGISTRY_URL: http://registry:4000
       APP_URL: ${APP_URL:-http://localhost:3000}
       JWT_SECRET: ${JWT_SECRET:-}
+      # Browsers reach the demo dashboard directly: no proxy vouches for X-Forwarded-For.
+      # Put a reverse proxy in front and set 1 for real client addresses.
+      HARMONIQ_TRUSTED_PROXY_HOPS: ${HARMONIQ_TRUSTED_PROXY_HOPS:-0}
+    networks:
+      default:
+        ipv4_address: 172.28.0.10
     depends_on:
       registry:
         condition: service_healthy
@@ -143,6 +152,13 @@ services:
       - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
     depends_on:
       - prometheus
+
+# A fixed subnet, so the registry can trust the dashboard's address alone (TRUST_PROXY).
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.28.0.0/24
 
 volumes:
   postgres_data:

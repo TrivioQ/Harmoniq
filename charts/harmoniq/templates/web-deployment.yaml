@@ -41,6 +41,9 @@ spec:
               value: {{ printf "http://%s-registry:%v" (include "harmoniq.fullname" .) .Values.registry.port | quote }}
             - name: APP_URL
               value: {{ .Values.urls.web | quote }}
+            # H-2: how many proxies' X-Forwarded-For entries to believe.
+            - name: HARMONIQ_TRUSTED_PROXY_HOPS
+              value: {{ .Values.web.trustedProxyHops | quote }}
             # Verifies session tokens the registry issues.
             - name: JWT_SECRET
               valueFrom:

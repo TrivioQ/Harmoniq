@@ -5,6 +5,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import createMiddleware from 'next-intl/middleware';
 import type { SessionResponse } from '@harmoniq/core/dist/schemas/AuthSchemas';
 import { routing } from './i18n/routing';
+import { upstreamHeaders } from './lib/clientIp';
 import { contentSecurityPolicy, createNonce } from './lib/csp';
 import { getRegistryUrl } from './lib/env';
 import {
@@ -25,17 +26,14 @@ const LOGIN_PATH = new RegExp(`^${localePrefix}/auth/(?:login|signup)/?$`);
 
 async function refreshSession(
   refreshToken: string,
-  forwardedFor: string | null,
-  userAgent: string | null
+  client: Record<string, string>
 ): Promise<SessionResponse | null> {
   try {
     const res = await fetch(`${getRegistryUrl()}/api/auth/refresh`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(forwardedFor && { 'X-Forwarded-For': forwardedFor }),
-        ...(userAgent && { 'User-Agent': userAgent }),
-      },
+      // The browser's address as this dashboard's proxies vouch for it (H-2), never the
+      // browser's own X-Forwarded-For.
+      headers: { 'Content-Type': 'application/json', ...client },
       body: JSON.stringify({ refreshToken }),
       cache: 'no-store',
     });
@@ -75,11 +73,7 @@ async function route(request: NextRequest): Promise<NextResponse> {
 
   const refreshToken = request.cookies.get(REFRESH_COOKIE)?.value;
   const session = refreshToken
-    ? await refreshSession(
-        refreshToken,
-        request.headers.get('x-forwarded-for'),
-        request.headers.get('user-agent')
-      )
+    ? await refreshSession(refreshToken, upstreamHeaders(request.headers))
     : null;
   if (session) {
     // Update the incoming request too: next-intl forwards these headers downstream, so

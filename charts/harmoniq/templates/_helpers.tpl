@@ -47,6 +47,8 @@ app.kubernetes.io/component: {{ .component }}
   value: {{ .Values.urls.registry | quote }}
 - name: WEB_ORIGIN
   value: {{ .Values.urls.web | quote }}
+- name: TRUST_PROXY
+  value: {{ required "registry.trustProxy is required: the CIDRs of the dashboard pods and ingress controller (e.g. the pod CIDR), or \"false\"" .Values.registry.trustProxy | quote }}
 {{- with .Values.registry.metricsPort }}
 - name: HARMONIQ_METRICS_PORT
   value: {{ . | quote }}

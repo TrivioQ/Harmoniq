@@ -3,6 +3,7 @@
 
 import { cookies } from 'next/headers';
 import { NextRequest, NextResponse } from 'next/server';
+import { upstreamHeaders } from '@/lib/clientIp';
 import { getRegistryUrl } from '@/lib/env';
 import { ACCESS_COOKIE } from '@/lib/session';
 
@@ -21,7 +22,7 @@ export async function GET(request: NextRequest) {
     ...FILTERS.flatMap((name) => (params.get(name) ? [[name, params.get(name)!]] : [])),
   ]);
   const upstream = await fetch(`${getRegistryUrl()}${path}?${query}`, {
-    headers: { Authorization: `Bearer ${token}` },
+    headers: { ...upstreamHeaders(request.headers), Authorization: `Bearer ${token}` },
     cache: 'no-store',
   });
   if (!upstream.ok) {

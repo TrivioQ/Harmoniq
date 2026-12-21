@@ -15,7 +15,11 @@ import { encryptJson, isEncryptedValue } from '../src/services/crypto';
 
 async function main() {
   const dryRun = process.argv.includes('--dry-run');
-  const { encryptionKey } = loadConfig();
+  // The keyring only; a one-off script serves no requests (TRUST_PROXY is for the server).
+  const { encryptionKey } = loadConfig({
+    ...process.env,
+    TRUST_PROXY: process.env.TRUST_PROXY || 'false',
+  });
   const { db, systemDb } = createDbClients();
 
   try {

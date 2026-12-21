@@ -203,10 +203,17 @@ jobs:
           set -- --set secrets.databaseUrl=postgresql://app@db/harmoniq \
                  --set secrets.systemDatabaseUrl=postgresql://owner@db/harmoniq \
                  --set secrets.jwtSecret=ci-only-0123456789abcdef0123456789 \
-                 --set secrets.encryptionKey=ci-only --set ingress.enabled=true
+                 --set secrets.encryptionKey=ci-only --set ingress.enabled=true \
+                 --set registry.trustProxy=10.42.0.0/16
           helm lint charts/harmoniq "$@"
           helm template ci charts/harmoniq "$@" > /dev/null
-          helm template ci charts/harmoniq --set secrets.existingSecret=harmoniq > /dev/null
+          helm template ci charts/harmoniq --set secrets.existingSecret=harmoniq \
+            --set registry.trustProxy=10.42.0.0/16 > /dev/null
+          # H-2: the chart refuses to render without registry.trustProxy.
+          if helm template ci charts/harmoniq --set secrets.existingSecret=harmoniq > /dev/null 2>&1; then
+            echo "expected rendering to fail without registry.trustProxy" >&2
+            exit 1
+          fi
 
   docker:
     name: Docker images
