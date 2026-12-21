@@ -341,7 +341,8 @@ export async function registerGcJobs(fastify: FastifyInstance) {
   boss.work('ops.retention', async () => {
     const purged = await purgeOperationalLogs(db);
     logger.info(
-      `ops.retention: ${purged.emails} email(s), ${purged.signIns} sign-in event(s) purged`
+      `ops.retention: ${purged.emails} email(s), ${purged.signIns} sign-in event(s), ` +
+        `${purged.loginCodes} sign-in code(s), ${purged.sessionTokens} ended session token(s) purged`
     );
   });
 

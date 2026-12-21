@@ -234,14 +234,35 @@ export async function runNow(boss: PgBoss, queue: string) {
   return { queue, id };
 }
 
-/** INST-38/39: the email log after 30 days, sign-in events after 90. */
+/**
+ * INST-38/39: the email log after 30 days, sign-in events after 90. L-8 (security audit
+ * 2026-12): also what's left of sign-ins that ended: email sign-in codes a day after they
+ * expired, and sessions (refresh-token families, with their address and browser) 30 days
+ * after they ended. A family goes whole, never in part: its first token marks when the
+ * session began, which bounds how long it may last (SES-01).
+ */
 export async function purgeOperationalLogs(db: PrismaClient, now = new Date()) {
   const day = 86_400_000;
-  const [emails, signIns] = await Promise.all([
+  const sessionCutoff = new Date(now.getTime() - 30 * day);
+  const [emails, signIns, loginCodes, sessionTokens] = await Promise.all([
     db.emailDelivery.deleteMany({
       where: { createdAt: { lt: new Date(now.getTime() - 30 * day) } },
     }),
     db.signInEvent.deleteMany({ where: { createdAt: { lt: new Date(now.getTime() - 90 * day) } } }),
+    db.emailLoginToken.deleteMany({ where: { expiresAt: { lt: new Date(now.getTime() - day) } } }),
+    // A token is over when it was revoked or expired, whichever came first; a family when
+    // its last token is.
+    db.$executeRaw`
+      DELETE FROM "RefreshToken" WHERE "familyId" IN (
+        SELECT "familyId" FROM "RefreshToken"
+        GROUP BY "familyId"
+        HAVING max(LEAST(COALESCE("revokedAt", 'infinity'::timestamp), "expiresAt")) < ${sessionCutoff}
+      )`,
   ]);
-  return { emails: emails.count, signIns: signIns.count };
+  return {
+    emails: emails.count,
+    signIns: signIns.count,
+    loginCodes: loginCodes.count,
+    sessionTokens: sessionTokens,
+  };
 }
