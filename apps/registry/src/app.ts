@@ -1,9 +1,9 @@
 // Copyright The Harmoniq Authors
 // SPDX-License-Identifier: Apache-2.0
 
-import { createHash, randomUUID } from 'crypto';
+import { randomUUID } from 'crypto';
 import { readFileSync } from 'fs';
-import Fastify, { FastifyError, FastifyInstance } from 'fastify';
+import Fastify, { FastifyError, FastifyInstance, FastifyRequest } from 'fastify';
 import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
@@ -49,6 +49,7 @@ import { openapiTransform } from './openapi';
 import { ZodError } from 'zod';
 import { AppError } from '@harmoniq/core/dist/errors/AppError';
 import { Config, loadConfig } from './config';
+import { LOG_REDACT } from './logRedaction';
 
 declare module 'fastify' {
   interface FastifyInstance {
@@ -109,10 +110,12 @@ export async function buildApp() {
       return typeof given === 'string' && /^[\w.:-]{1,128}$/.test(given) ? given : randomUUID();
     },
     requestIdLogLabel: 'requestId',
+    // L-4: credentials never reach the request logs.
     logger:
       process.env.NODE_ENV === 'production'
-        ? true
+        ? { redact: LOG_REDACT }
         : {
+            redact: LOG_REDACT,
             transport: {
               target: 'pino-pretty',
               options: { colorize: true },
@@ -286,12 +289,14 @@ export async function buildApp() {
           // INST-34: read per request, so a change in the admin panel applies at once.
           max: () => app.container.settings.rateLimits().write,
           timeWindow: '1 minute',
-          keyGenerator: (request: { headers: Record<string, unknown>; ip: string }) => {
-            const auth = request.headers.authorization;
-            return typeof auth === 'string' && auth
-              ? `w:${createHash('sha256').update(auth).digest('hex').slice(0, 32)}`
-              : `w:${request.ip}`;
-          },
+          // L-1: counted after the route's authentication, per verified caller; anyone else
+          // per address. Keying on the raw Authorization header let a client send a new
+          // made-up token each time and never be limited.
+          hook: 'preHandler',
+          keyGenerator: (request: FastifyRequest) =>
+            request.principal
+              ? `w:${request.principal.type}:${request.principal.id}`
+              : `w:ip:${request.ip}`,
         };
   });
   // RL-03: with Redis, every replica counts against the same limits.
@@ -310,6 +315,34 @@ export async function buildApp() {
       statusCode: context.statusCode,
       message: `Rate limit exceeded; retry in ${context.after}`,
     }),
+  });
+
+  // L-1: writes refused for bad credentials count per address (whatever made-up token
+  // they carry). Past the write budget, further attempts from that address get 429 before
+  // any credential is checked, for the rest of the minute.
+  const WRITES = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+  const authFailures = app.createRateLimit({
+    max: () => app.container.settings.rateLimits().write,
+    timeWindow: '1 minute',
+    keyGenerator: (request) => `authfail:${request.ip}`,
+  });
+  app.addHook('onRequest', async (request, reply) => {
+    if (!WRITES.has(request.method) || !request.headers.authorization) return;
+    const state = await authFailures(request, { increment: false });
+    if (state.isAllowed || state.remaining > 0) return;
+    return reply
+      .code(429)
+      .header('Retry-After', String(state.ttlInSeconds))
+      .send({
+        error: {
+          code: 'RATE_LIMITED',
+          message: `Rate limit exceeded; retry in ${state.ttlInSeconds} seconds`,
+        },
+      });
+  });
+  app.addHook('onResponse', async (request, reply) => {
+    if (reply.statusCode !== 401 || !WRITES.has(request.method)) return;
+    await authFailures(request).catch(() => undefined);
   });
 
   await app.register(swagger, {

@@ -6,6 +6,7 @@ import { createHmac, randomUUID } from 'crypto';
 import { FastifyInstance } from 'fastify';
 import { buildApp } from '../app';
 import { sealSecret } from '../services/crypto';
+import { verifySignature } from '../services/signing';
 import {
   MAX_FAILURES,
   type StreamDeps,
@@ -123,6 +124,13 @@ describe('Audit streaming (AUD-06)', () => {
     });
     expect(posts[0].headers['X-Harmoniq-Signature']).toBe(
       createHmac('sha256', secret).update(posts[0].body).digest('hex')
+    );
+    // L-2: timestamped signature; the batch is the delivery id.
+    expect(
+      verifySignature(secret, posts[0].body, posts[0].headers['X-Harmoniq-Signature-256'])
+    ).toBe(true);
+    expect(posts[0].headers['X-Harmoniq-Delivery']).toBe(
+      `${id}:${posts[0].headers['X-Harmoniq-Batch']}`
     );
 
     // Nothing new, nothing sent; new events only.

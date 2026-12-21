@@ -3,6 +3,7 @@
 
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
 import { handleWebhookDelivery, WebhookJobData, WebhookBoss } from '../../jobs/webhooks';
+import { verifySignature } from '../../services/signing';
 import { ConsoleLogger } from '../../adapters/ConsoleLogger';
 import { setupServer } from 'msw/node';
 import { http, HttpResponse } from 'msw';
@@ -74,6 +75,61 @@ describe('Webhook Jobs', () => {
     );
     expect(boss.send).not.toHaveBeenCalled();
     expect(db.webhookDeadLetter.create).not.toHaveBeenCalled();
+  });
+
+  it('signs with a timestamp and keeps one delivery id across retries (L-2)', async () => {
+    const received: Array<{ headers: Headers; body: string }> = [];
+    server.use(
+      http.post('https://example.com/webhook-l2', async ({ request }) => {
+        received.push({ headers: request.headers, body: await request.text() });
+        return HttpResponse.json({ error: 'busy' }, { status: 503 });
+      })
+    );
+    const db = {
+      webhookEndpoint: {
+        findUnique: vi.fn().mockResolvedValue({
+          id: 'endpoint-l2',
+          url: 'https://example.com/webhook-l2',
+          secret: 'test-secret',
+          active: true,
+          paused: false,
+          maxRetries: 3,
+          backoffCeilingMs: 300000,
+        }),
+      },
+      webhookDelivery: { create: vi.fn().mockResolvedValue({}) },
+      webhookDeadLetter: { create: vi.fn() },
+    };
+    const boss = { send: vi.fn() } as unknown as WebhookBoss;
+    const data: WebhookJobData = {
+      workspaceId: 'ws-l2',
+      webhookEndpointId: 'endpoint-l2',
+      event: 'deploy.success',
+      payload: { module: 'checkout' },
+      attempt: 0,
+      firstAttemptAt: new Date().toISOString(),
+      deliveryId: 'delivery-123',
+    };
+    await handleWebhookDelivery({ data }, db, logger, boss);
+
+    const [first] = received;
+    expect(first.headers.get('X-Harmoniq-Delivery')).toBe('delivery-123');
+    expect(
+      verifySignature('test-secret', first.body, first.headers.get('X-Harmoniq-Signature-256'))
+    ).toBe(true);
+    expect(first.headers.get('X-Harmoniq-Signature')).toBeTruthy(); // legacy, still sent
+    // The retry carries the same delivery id.
+    const retry = (boss.send as ReturnType<typeof vi.fn>).mock.calls[0][1] as WebhookJobData;
+    expect(retry).toMatchObject({ attempt: 1, deliveryId: 'delivery-123' });
+
+    // A job queued before delivery ids existed gets a stable one.
+    received.length = 0;
+    const legacy = { ...data, deliveryId: undefined };
+    await handleWebhookDelivery({ data: legacy }, db, logger, boss);
+    await handleWebhookDelivery({ data: legacy }, db, logger, boss);
+    const [a, b] = received.map((r) => r.headers.get('X-Harmoniq-Delivery'));
+    expect(a).toMatch(/^[0-9a-f]{32}$/);
+    expect(b).toBe(a);
   });
 
   it('handleWebhookDelivery should retry on 500 error', async () => {

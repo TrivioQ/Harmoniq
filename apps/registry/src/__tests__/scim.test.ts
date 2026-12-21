@@ -240,6 +240,24 @@ describe('SCIM 2.0 provisioning (M4.6, SSO-24/25/28)', () => {
     expect(skipped?.metadata).toMatchObject({ reason: 'last_owner' });
   });
 
+  it('refuses prototype-poisoning bodies (L-3)', async () => {
+    for (const raw of [
+      `{"userName":"pp@${domain}","__proto__":{"isAdmin":true}}`,
+      `{"userName":"pp@${domain}","constructor":{"prototype":{"isAdmin":true}}}`,
+      '{"userName":',
+    ]) {
+      const res = await app.inject({
+        method: 'POST',
+        url: '/scim/v2/Users',
+        headers: { authorization: `Bearer ${token}`, 'content-type': 'application/scim+json' },
+        payload: raw,
+      });
+      expect(res.statusCode, raw).toBe(400);
+      expect(res.json()).toMatchObject({ scimType: 'invalidSyntax' });
+    }
+    expect(({} as Record<string, unknown>).isAdmin).toBeUndefined();
+  });
+
   it('keeps workspaces apart and rotates tokens', async () => {
     const other = await fx.workspace();
     const o = await fx.user();

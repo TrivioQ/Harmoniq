@@ -191,15 +191,19 @@ const revokeSessions = (db: PrismaClient, userIds: string[], subject: SsoSubject
 const scimApi = (kind: 'workspace' | 'organization') => async (fastify: FastifyInstance) => {
   const { systemDb } = fastify.container;
 
+  // L-3: Fastify's own JSON parser, which refuses `__proto__` and `constructor.prototype`
+  // keys (prototype poisoning) like every other route; plain JSON.parse didn't.
+  const parseJson = fastify.getDefaultJsonParser('error', 'error');
   fastify.addContentTypeParser(
     'application/scim+json',
     { parseAs: 'string', bodyLimit: 1024 * 1024 },
-    (_request, body, done) => {
-      try {
-        done(null, body ? JSON.parse(body as string) : {});
-      } catch {
-        done(new ScimError(400, 'Invalid JSON', 'invalidSyntax'), undefined);
-      }
+    (request, body, done) => {
+      if (!body) return done(null, {});
+      parseJson(request, body as string, (err, parsed) =>
+        err
+          ? done(new ScimError(400, 'Invalid JSON', 'invalidSyntax'), undefined)
+          : done(null, parsed)
+      );
     }
   );
 

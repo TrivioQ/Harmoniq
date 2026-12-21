@@ -3,6 +3,7 @@
 
 import { ILogger } from '@harmoniq/core/dist/ports/ILogger';
 import pino from 'pino';
+import { LOG_REDACT } from '../logRedaction';
 
 export class PinoLogger implements ILogger {
   private logger: pino.Logger;
@@ -14,6 +15,8 @@ export class PinoLogger implements ILogger {
       const isProduction = process.env.NODE_ENV === 'production';
       this.logger = pino({
         level: process.env.LOG_LEVEL || 'info',
+        // L-4: credentials never reach the logs.
+        redact: LOG_REDACT,
         transport: !isProduction
           ? {
               target: 'pino-pretty',
