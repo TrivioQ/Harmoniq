@@ -55,6 +55,10 @@ class Client(BaseClient):
         """DELETE /api/admin/workspaces/{slug} (Instance administration)."""
         return self.request("DELETE", "/api/admin/workspaces/" + _q(slug), None, query)
 
+    def delete_me(self, *, query: Optional[Mapping[str, Any]] = None) -> Response:
+        """DELETE /api/me (Sign-in)."""
+        return self.request("DELETE", "/api/me", None, query)
+
     def delete_me_mfa(self, *, query: Optional[Mapping[str, Any]] = None) -> Response:
         """DELETE /api/me/mfa (Service)."""
         return self.request("DELETE", "/api/me/mfa", None, query)
@@ -350,6 +354,10 @@ class Client(BaseClient):
     def get_me(self, *, query: Optional[Mapping[str, Any]] = None) -> Response:
         """GET /api/me (Sign-in)."""
         return self.request("GET", "/api/me", None, query)
+
+    def get_me_export(self, *, query: Optional[Mapping[str, Any]] = None) -> Response:
+        """GET /api/me/export (Service)."""
+        return self.request("GET", "/api/me/export", None, query)
 
     def get_me_mfa(self, *, query: Optional[Mapping[str, Any]] = None) -> Response:
         """GET /api/me/mfa (Service)."""

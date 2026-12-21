@@ -65,6 +65,11 @@ func (c *Client) DeleteAdminWorkspacesBySlug(ctx context.Context, slug string, q
 	return c.Do(ctx, "DELETE", "/api/admin/workspaces/"+url.PathEscape(slug), nil, query)
 }
 
+// DeleteMe calls DELETE /api/me (Sign-in).
+func (c *Client) DeleteMe(ctx context.Context, query url.Values) (*Response, error) {
+	return c.Do(ctx, "DELETE", "/api/me", nil, query)
+}
+
 // DeleteMeMfa calls DELETE /api/me/mfa (Service).
 func (c *Client) DeleteMeMfa(ctx context.Context, query url.Values) (*Response, error) {
 	return c.Do(ctx, "DELETE", "/api/me/mfa", nil, query)
@@ -433,6 +438,11 @@ func (c *Client) GetManifestSnapshotsBySnapshotId(ctx context.Context, workspace
 // GetMe calls GET /api/me (Sign-in).
 func (c *Client) GetMe(ctx context.Context, query url.Values) (*Response, error) {
 	return c.Do(ctx, "GET", "/api/me", nil, query)
+}
+
+// GetMeExport calls GET /api/me/export (Service).
+func (c *Client) GetMeExport(ctx context.Context, query url.Values) (*Response, error) {
+	return c.Do(ctx, "GET", "/api/me/export", nil, query)
 }
 
 // GetMeMfa calls GET /api/me/mfa (Service).
