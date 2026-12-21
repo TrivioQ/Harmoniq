@@ -353,3 +353,64 @@ describe('Admin MFA and network (INST-32)', () => {
     }
   });
 });
+
+// M-1 (security audit 2026-12): instance owners reach a workspace's bucket settings through
+// `/api/workspaces`; the same checks as `/api/admin` apply there.
+describe('Instance admins on workspace storage (M-1)', () => {
+  it('needs an allowed network, MFA and, for changes, a recent re-authentication', async () => {
+    const saved = { ...process.env };
+    process.env.HARMONIQ_ADMIN_REQUIRE_MFA = '1';
+    process.env.HARMONIQ_ADMIN_IP_ALLOWLIST = '203.0.113.0/24';
+    const app = await buildApp();
+    await app.ready();
+    const fx = new Fixtures(app);
+    try {
+      const { workspace } = await fx.workspace();
+      const admin = await fx.user({ instanceAdmin: true });
+      const url = `/api/workspaces/${workspace.slug}/storage`;
+      const call = async (
+        method: 'GET' | 'POST' | 'DELETE',
+        claims: object,
+        remoteAddress = '203.0.113.5'
+      ) =>
+        app.inject({
+          method,
+          url,
+          remoteAddress,
+          headers: bearer(
+            await signAccessToken(
+              { userId: admin.id, email: admin.email, provider: 'email', ...claims },
+              app.config.jwtSecret
+            )
+          ),
+          ...(method === 'POST' && { payload: { provider: 'nope' } }),
+        });
+      const fresh = Date.now();
+      const stale = Date.now() - 11 * 60_000;
+
+      const noMfa = await call('GET', { reauthAt: fresh });
+      expect(noMfa.statusCode).toBe(403);
+      expect(noMfa.json().error.code).toBe('ADMIN_MFA_REQUIRED');
+      const outside = await call('GET', { mfa: true, reauthAt: fresh }, '198.51.100.9');
+      expect(outside.json().error.code).toBe('IP_NOT_ALLOWED');
+      expect((await call('GET', { mfa: true, reauthAt: stale })).statusCode).toBe(200);
+
+      // Changes need a recent re-authentication.
+      for (const method of ['POST', 'DELETE'] as const) {
+        const old = await call(method, { mfa: true, reauthAt: stale });
+        expect(old.statusCode, method).toBe(403);
+        expect(old.json().error.code, method).toBe('REAUTH_REQUIRED');
+      }
+      // Past the checks, the request itself is judged (an invalid body here).
+      expect((await call('POST', { mfa: true, reauthAt: fresh })).statusCode).toBe(400);
+
+      // An instance admin who is also a workspace admin keeps their member access.
+      await fx.member(workspace.id, admin.id, 'admin');
+      expect((await call('GET', { reauthAt: fresh }, '198.51.100.9')).statusCode).toBe(200);
+    } finally {
+      process.env = saved;
+      await fx.cleanup();
+      await app.close();
+    }
+  });
+});
