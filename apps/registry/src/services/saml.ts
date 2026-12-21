@@ -31,6 +31,21 @@ const providerOf = (subject: SsoSubject) => ssoProviderId('saml', subject);
 
 const HANDOFF_TTL_SECONDS = 300;
 const START_TTL_SECONDS = 600;
+/** M-4: an assertion is accepted at most this long after it was issued. */
+const MAX_ASSERTION_AGE_MS = 5 * 60_000;
+/**
+ * M-4: how long a used assertion's id is remembered: longer than any assertion stays
+ * acceptable (its maximum age plus the clock skew allowed on both ends).
+ */
+const USED_ASSERTION_TTL_SECONDS = 10 * 60;
+
+/** The assertion's `ID` (unique per assertion, SAML core §2.3.3), or a hash of its XML. */
+function assertionIdOf(profile: Profile): string {
+  const doc = profile.getAssertion?.() as { Assertion?: { $?: { ID?: unknown } } } | undefined;
+  const id = doc?.Assertion?.$?.ID;
+  if (typeof id === 'string' && id) return id;
+  return `xml:${sha256(profile.getAssertionXml?.() ?? JSON.stringify(profile))}`;
+}
 const sha256 = (value: string) => createHash('sha256').update(value).digest('base64url');
 
 /**
@@ -198,6 +213,8 @@ export class SamlService {
       requestIdExpirationPeriodMs: START_TTL_SECONDS * 1000,
       cacheProvider: new CacheBridge(this.cache, `saml-id:${providerOf(subject)}:`),
       acceptedClockSkewMs: 60_000,
+      // M-4: a captured response is only good for minutes, however long the IdP allows.
+      maxAssertionAgeMs: MAX_ASSERTION_AGE_MS,
     });
   }
 
@@ -307,6 +324,17 @@ export class SamlService {
           ? `/w/${encodeURIComponent(subject.slug)}/settings/sso`
           : `/orgs/${encodeURIComponent(subject.slug)}/sso`;
       return `${webOrigin}${settings}?samlTest=${id}`;
+    }
+
+    // M-4: each assertion signs in once. IdP-initiated responses have no request of ours to
+    // match, so without this a captured one could be posted again until it expires.
+    const firstUse = await this.cache.setIfAbsent(
+      `saml-assertion:${providerId}:${sha256(assertionIdOf(profile))}`,
+      '1',
+      USED_ASSERTION_TTL_SECONDS
+    );
+    if (!firstUse) {
+      throw new IdentityError('invalid_grant', 'This SAML response was already used');
     }
 
     const info = this.profileToInfo(profile, config);
