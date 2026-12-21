@@ -33,8 +33,14 @@ app.kubernetes.io/component: {{ .component }}
 {{- .Values.secrets.existingSecret | default (include "harmoniq.fullname" .) }}
 {{- end }}
 
+{{/* `repository@digest` when image.digests.<component> is set, else `repository:tag`. */}}
 {{- define "harmoniq.image" -}}
+{{- $digest := index (.root.Values.image.digests | default dict) (.component | default "") | default "" }}
+{{- if $digest }}
+{{- printf "%s@%s" .repository $digest }}
+{{- else }}
 {{- printf "%s:%s" .repository (.root.Values.image.tag | default .root.Chart.AppVersion) }}
+{{- end }}
 {{- end }}
 
 {{/* Environment shared by the registry and the migration job. */}}

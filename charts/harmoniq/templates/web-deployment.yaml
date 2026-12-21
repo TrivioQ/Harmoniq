@@ -25,7 +25,7 @@ spec:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
       containers:
         - name: web
-          image: {{ include "harmoniq.image" (dict "root" . "repository" .Values.image.web) | quote }}
+          image: {{ include "harmoniq.image" (dict "root" . "repository" .Values.image.web "component" "web") | quote }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           securityContext:
             {{- toYaml .Values.securityContext | nindent 12 }}
@@ -63,8 +63,19 @@ spec:
           readinessProbe:
             httpGet: { path: /en/auth/login, port: http }
             periodSeconds: 5
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            # Next.js writes its image and fetch cache here.
+            - name: next-cache
+              mountPath: /app/apps/web/.next/cache
           resources:
             {{- toYaml .Values.web.resources | nindent 12 }}
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        - name: next-cache
+          emptyDir: {}
       {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}

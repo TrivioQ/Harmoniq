@@ -8,6 +8,10 @@ image:
   registry: harmoniq/registry
   web: harmoniq/web
   tag: "" # defaults to the chart's appVersion
+  # L-7: pin images by digest (sha256:…); when set, used instead of the tag.
+  digests:
+    registry: ""
+    web: ""
   pullPolicy: IfNotPresent
 imagePullSecrets: []
 
@@ -94,10 +98,24 @@ podSecurityContext:
   runAsNonRoot: true
   runAsUser: 1000
   fsGroup: 1000
+  seccompProfile: { type: RuntimeDefault }
+# L-7: the image can't be changed at runtime; /tmp (and the dashboard's cache) are
+# emptyDir volumes. The `local` storage adapter needs a volume of its own (extraVolumes).
 securityContext:
   allowPrivilegeEscalation: false
-  readOnlyRootFilesystem: false
+  readOnlyRootFilesystem: true
   capabilities: { drop: [ALL] }
+
+# L-7: NetworkPolicies allowing only the traffic Harmoniq needs in. Off by default (they
+# need a CNI that enforces them); `from` peers name where the ingress controller and the
+# metrics scraper run.
+networkPolicy:
+  enabled: false
+  ingressFrom:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: ingress-nginx
+  metricsFrom: []
 
 nodeSelector: {}
 tolerations: []

@@ -26,7 +26,7 @@ spec:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
       containers:
         - name: registry
-          image: {{ include "harmoniq.image" (dict "root" . "repository" .Values.image.registry) | quote }}
+          image: {{ include "harmoniq.image" (dict "root" . "repository" .Values.image.registry "component" "registry") | quote }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           securityContext:
             {{- toYaml .Values.securityContext | nindent 12 }}
@@ -54,8 +54,14 @@ spec:
           readinessProbe:
             httpGet: { path: /ready, port: http }
             periodSeconds: 5
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
           resources:
             {{- toYaml .Values.registry.resources | nindent 12 }}
+      volumes:
+        - name: tmp
+          emptyDir: {}
       {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
