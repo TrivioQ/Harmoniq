@@ -8,7 +8,7 @@
   "dependencies": {
     "@harmoniq/client": "workspace:*",
     "@harmoniq/mf-plugin": "workspace:*",
-    "@module-federation/runtime": "2.9.2"
+    "@module-federation/runtime": "2.9.7"
   },
   "devDependencies": {
     "vite": "^7.3.6"

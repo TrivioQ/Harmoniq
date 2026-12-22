@@ -24,7 +24,7 @@
   "devDependencies": {
     "@harmoniq/client": "workspace:*",
     "@harmoniq/tsconfig": "workspace:*",
-    "@module-federation/runtime": "^2.9.2",
+    "@module-federation/runtime": "^2.9.7",
     "eslint": "^9.10.0",
     "tsup": "^8.3.0",
     "typescript": "^5.7.2",
