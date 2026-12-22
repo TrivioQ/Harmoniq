@@ -1,6 +1,7 @@
 // Copyright The Harmoniq Authors
 // SPDX-License-Identifier: Apache-2.0
 
+import { isIP } from 'net';
 import { z } from 'zod';
 import {
   Plan,
@@ -61,7 +62,8 @@ const EnvSchema = z.object({
   HARMONIQ_GC_KEEP_VERSIONS: z.coerce.number().int().min(1).default(10),
   /** B2: manifest.publish workers per replica (each takes a batch of jobs). */
   HARMONIQ_PUBLISH_CONCURRENCY: z.coerce.number().int().min(1).max(64).default(4),
-  HARMONIQ_DOMAIN_GRACE_DAYS: z.coerce.number().int().min(0).max(365).default(30),
+  /** Deprecated and ignored since H-1: SSO only relies on verified domains. */
+  HARMONIQ_DOMAIN_GRACE_DAYS: z.string().optional(),
   HARMONIQ_AUDIT_RETENTION_DAYS: z.coerce.number().int().min(1).default(400),
   HARMONIQ_TENANT_RESTORE_DAYS: z.coerce.number().int().min(0).max(365).default(30),
   GITHUB_CLIENT_ID: z.string().optional(),
@@ -119,11 +121,13 @@ export interface Config {
   nodeEnv: 'development' | 'test' | 'production';
   isProduction: boolean;
   /**
-   * Which peers may set X-Forwarded-For (Fastify `trustProxy`). Per-IP rate limits and
-   * audit IPs use the client address it yields, e.g. the browser behind the dashboard
-   * or a load balancer.
+   * Which peers may set X-Forwarded-For (Fastify `trustProxy`): addresses/CIDRs, or none. Per-IP rate limits, IP allowlists and audit IPs use the client address
+   * it yields. Required in production (H-2): trusting every private network let any client
+   * there choose its own address.
    */
   trustProxy: boolean | string;
+  /** Startup warnings (deprecated settings), logged once the app is built. */
+  warnings: string[];
   port: number;
   jwtSecret: string;
   /** INST-32: admin access needs MFA or instance OIDC (default: on in production). */
@@ -160,11 +164,6 @@ export interface Config {
   publishConcurrency: number;
   /** G11: budget multiplier for conditional manifest requests (ETag polling). */
   manifestConditionalFactor: number;
-  /**
-   * DOM-04: days after the first start with domain verification during which unverified
-   * trusted domains still work for SSO sign-in (never for discovery). 0 enforces at once.
-   */
-  domainGraceDays: number;
   /** AUD-05: days a deleted workspace's audit events are kept (counted from each event). */
   auditRetentionDays: number;
   /** TLC-02: days a deleted workspace or organization can be restored; 0 purges at once. */
@@ -369,6 +368,63 @@ function resolveStorage(e: z.infer<typeof EnvSchema>, isProduction: boolean): Co
   return { adapter: 'none' };
 }
 
+/**
+ * H-2: `TRUST_PROXY`, the peers whose X-Forwarded-For is believed: `false` (none) or
+ * comma-separated addresses/CIDRs (and proxy-addr's `loopback`, `linklocal`,
+ * `uniquelocal`). `true` trusts every peer and is refused in production, as is leaving it
+ * unset: the old default (every private network) let any client on one choose its own
+ * address, defeating IP allowlists and per-IP limits. Hop counts are refused: Fastify
+ * can't check the peer with one, so it trusts nothing, silently.
+ */
+export function parseTrustProxy(raw: string | undefined, isProduction: boolean): boolean | string {
+  const value = raw?.trim();
+  if (!value) {
+    if (isProduction) {
+      throw new ConfigError(
+        'TRUST_PROXY must be set in production: the addresses or CIDRs of the dashboard and ' +
+          'load balancers in front of the registry (e.g. "10.42.0.0/16"), or "false" when ' +
+          'clients connect directly'
+      );
+    }
+    // Development: the dashboard and local proxies.
+    return 'loopback,linklocal,uniquelocal';
+  }
+  if (value === 'false') return false;
+  if (value === 'true') {
+    if (isProduction) {
+      throw new ConfigError(
+        'TRUST_PROXY=true trusts X-Forwarded-For from anyone; name the proxies (addresses, CIDRs) or a hop count'
+      );
+    }
+    return true;
+  }
+  if (/^\d+$/.test(value)) {
+    throw new ConfigError(
+      'TRUST_PROXY hop counts are not supported (the immediate peer could not be checked); ' +
+        'list the addresses or CIDRs of the dashboard and load balancers'
+    );
+  }
+  const entries = value
+    .split(',')
+    .map((entry) => entry.trim())
+    .filter(Boolean);
+  for (const entry of entries) {
+    const named = ['loopback', 'linklocal', 'uniquelocal'].includes(entry);
+    const [address, bits] = entry.split('/');
+    let valid = named || isIP(address) !== 0;
+    if (valid && bits !== undefined) {
+      const max = isIP(address) === 6 ? 128 : 32;
+      valid = /^\d+$/.test(bits) && Number(bits) <= max;
+    }
+    if (!valid) {
+      throw new ConfigError(
+        `TRUST_PROXY: "${entry}" is not an address, CIDR, loopback, linklocal or uniquelocal`
+      );
+    }
+  }
+  return entries.join(',');
+}
+
 /** `1`/`true` → true, `0`/`false` → false, anything else (unset) → undefined. */
 const flag = (value: string | undefined) =>
   value === '1' || value === 'true' ? true : value === '0' || value === 'false' ? false : undefined;
@@ -455,20 +511,21 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
 
   const cacheAdapter = e.CACHE_ADAPTER === 'redis' && e.REDIS_URL ? 'redis' : 'memory';
 
-  // Default: proxies on private networks (the dashboard, a load balancer in the VPC).
-  const trustProxy =
-    e.TRUST_PROXY === undefined
-      ? 'loopback,linklocal,uniquelocal'
-      : e.TRUST_PROXY === 'true'
-        ? true
-        : e.TRUST_PROXY === 'false'
-          ? false
-          : e.TRUST_PROXY;
+  const trustProxy = parseTrustProxy(e.TRUST_PROXY, isProduction);
+
+  const warnings: string[] = [];
+  if (e.HARMONIQ_DOMAIN_GRACE_DAYS !== undefined) {
+    warnings.push(
+      'HARMONIQ_DOMAIN_GRACE_DAYS is deprecated and ignored: single sign-on only relies on ' +
+        'domains a workspace or organization verified (security fix H-1). Remove the variable.'
+    );
+  }
 
   return {
     nodeEnv: e.NODE_ENV,
     isProduction,
     trustProxy,
+    warnings,
     port: e.PORT,
     jwtSecret,
     encryptionKey,
@@ -494,7 +551,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     gcKeepVersions: e.HARMONIQ_GC_KEEP_VERSIONS,
     publishConcurrency: e.HARMONIQ_PUBLISH_CONCURRENCY,
     manifestConditionalFactor: e.HARMONIQ_MANIFEST_CONDITIONAL_FACTOR,
-    domainGraceDays: e.HARMONIQ_DOMAIN_GRACE_DAYS,
     auditRetentionDays: e.HARMONIQ_AUDIT_RETENTION_DAYS,
     tenantRestoreDays: e.HARMONIQ_TENANT_RESTORE_DAYS,
     github:

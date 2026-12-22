@@ -1,6 +1,7 @@
 // Copyright The Harmoniq Authors
 // SPDX-License-Identifier: Apache-2.0
 
+import { randomUUID } from 'crypto';
 import type { PgBoss } from 'pg-boss';
 import type { PrismaClient } from '@prisma/client';
 import type { ILogger } from '@harmoniq/core/dist/ports/ILogger';
@@ -75,6 +76,7 @@ export class OrgEvents {
             payload: body,
             attempt: 0,
             firstAttemptAt: occurredAt,
+            deliveryId: randomUUID(),
           };
           await boss.send(ORG_WEBHOOK_QUEUE, job);
         }

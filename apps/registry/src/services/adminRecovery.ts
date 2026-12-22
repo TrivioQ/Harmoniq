@@ -6,6 +6,8 @@ import {
   INSTANCE_SETTING_KEYS,
   InstanceSettingKey,
 } from '@harmoniq/core/dist/schemas/InstanceSettingsSchemas';
+import { Domains } from './domains';
+import { SsoSubject, parseSsoProviderId } from './ssoIds';
 
 /**
  * INST-24: break-glass commands for when nobody can use the admin panel (every sign-in
@@ -92,4 +94,84 @@ export async function listAdmins(db: PrismaClient) {
     lastLoginAt: g.user.lastLoginAt,
     signInMethods: [...new Set(g.user.Identities.map((i) => i.provider))],
   }));
+}
+
+/** H-1: one account a tenant's IdP or SCIM client reached outside its verified domains. */
+export interface SsoBindingFinding {
+  kind: 'identity' | 'scim_user';
+  /** `oidc:<workspace>`, `org-saml:<org>` (identities) or `workspace:<slug>` / `organization:<slug>` (SCIM). */
+  source: string;
+  userId: string;
+  email: string;
+  createdAt: Date;
+  lastUsedAt: Date | null;
+}
+
+/**
+ * H-1 (security audit 2026-12): accounts that a workspace's or organization's own IdP or
+ * SCIM client is linked to although the email's domain isn't verified by that tenant.
+ * Before the fix, such links could bind another tenant's user. Sign-in through them is
+ * refused now; this lists them for review (and removal of the identity or SCIM user).
+ */
+export async function ssoBindingReport(db: PrismaClient): Promise<SsoBindingFinding[]> {
+  const domains = new Domains({ systemDb: db });
+  const verified = new Map<string, Promise<string[]>>();
+  const allowed = async (subject: SsoSubject, email: string) => {
+    const key = `${subject.kind}:${subject.slug}`;
+    if (!verified.has(key)) verified.set(key, domains.verifiedDomainsOf(subject));
+    const domain = email.trim().toLowerCase().split('@').pop() ?? '';
+    return (await verified.get(key)!).includes(domain);
+  };
+
+  const findings: SsoBindingFinding[] = [];
+  const identities = await db.identity.findMany({
+    where: {
+      OR: ['oidc:', 'saml:', 'org-oidc:', 'org-saml:'].map((p) => ({
+        provider: { startsWith: p },
+      })),
+    },
+    include: { user: { select: { email: true } } },
+    orderBy: { createdAt: 'asc' },
+  });
+  for (const identity of identities) {
+    const subject = parseSsoProviderId(identity.provider)?.subject;
+    if (!subject) continue;
+    const emails = [identity.user.email, identity.email];
+    if ((await Promise.all(emails.map((e) => allowed(subject, e)))).every(Boolean)) continue;
+    findings.push({
+      kind: 'identity',
+      source: identity.provider,
+      userId: identity.userId,
+      email: identity.user.email,
+      createdAt: identity.createdAt,
+      lastUsedAt: identity.lastUsedAt,
+    });
+  }
+
+  const scimUsers = await db.scimUser.findMany({
+    where: { deletedAt: null },
+    include: {
+      user: { select: { email: true } },
+      workspace: { select: { slug: true } },
+      organization: { select: { slug: true } },
+    },
+    orderBy: { createdAt: 'asc' },
+  });
+  for (const scim of scimUsers) {
+    const subject: SsoSubject | null = scim.workspace
+      ? { kind: 'workspace', slug: scim.workspace.slug }
+      : scim.organization
+        ? { kind: 'organization', slug: scim.organization.slug }
+        : null;
+    if (!subject || (await allowed(subject, scim.user.email))) continue;
+    findings.push({
+      kind: 'scim_user',
+      source: `${subject.kind}:${subject.slug}`,
+      userId: scim.userId,
+      email: scim.user.email,
+      createdAt: scim.createdAt,
+      lastUsedAt: null,
+    });
+  }
+  return findings;
 }

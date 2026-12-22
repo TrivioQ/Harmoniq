@@ -4,7 +4,7 @@
   "private": true,
   "description": "Harmoniq - Micro Frontend Control Plane",
   "engines": {
-    "node": ">=20",
+    "node": ">=22",
     "pnpm": ">=9"
   },
   "scripts": {
@@ -58,7 +58,17 @@
       "vite@7": "^7.3.8",
       "cross-spawn@7": "^7.1.1",
       "systeminformation": "^5.33.16",
-      "zod@3": "^4.6.6"
+      "zod@3": "^4.6.6",
+      "fast-uri@3": "^3.1.9",
+      "fast-uri@4": "^4.2.3",
+      "ip-address@10": "^10.7.4",
+      "fast-xml-parser@5": "^5.12.1",
+      "semver@7": "^7.8.6",
+      "semver@6": "^6.3.2",
+      "uuid@<11.1.1": "^11.1.1",
+      "glob@>=9 <14.0.6": "^14.0.6",
+      "minimatch@>=7 <11.0.8": "^11.0.8",
+      "typedoc>minimatch": "10.2.6"
     }
   }
 }

@@ -25,6 +25,7 @@ describe('loadConfig', () => {
         NODE_ENV: 'production',
         JWT_SECRET: secret,
         HARMONIQ_ENCRYPTION_KEY: validKey,
+        TRUST_PROXY: '10.0.0.0/8',
       })
     ).toThrow(ConfigError);
   });
@@ -46,6 +47,7 @@ describe('loadConfig', () => {
       NODE_ENV: 'production',
       JWT_SECRET: strongSecret,
       HARMONIQ_ENCRYPTION_KEY: validKey,
+      TRUST_PROXY: '10.0.0.0/8',
     };
     expect(loadConfig(prod).metrics.allowPublic).toBe(false);
     expect(loadConfig({ ...prod, HARMONIQ_METRICS_PUBLIC: '1' }).metrics.allowPublic).toBe(true);
@@ -60,6 +62,7 @@ describe('loadConfig', () => {
       NODE_ENV: 'production',
       JWT_SECRET: strongSecret,
       HARMONIQ_ENCRYPTION_KEY: validKey,
+      TRUST_PROXY: '10.0.0.0/8',
     };
     expect(loadConfig(prod).validateBundles).toBe(true);
     expect(loadConfig({ ...prod, HARMONIQ_VALIDATE_BUNDLES: '0' }).validateBundles).toBe(false);
@@ -84,6 +87,7 @@ describe('loadConfig', () => {
       NODE_ENV: 'production',
       JWT_SECRET: strongSecret,
       HARMONIQ_ENCRYPTION_KEY: validKey,
+      TRUST_PROXY: '10.0.0.0/8',
     });
     expect(config.isProduction).toBe(true);
   });
@@ -130,6 +134,7 @@ describe('instance storage config', () => {
         NODE_ENV: 'production',
         JWT_SECRET: 'x'.repeat(48),
         HARMONIQ_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString('base64'),
+        TRUST_PROXY: '10.0.0.0/8',
       }).storage.adapter
     ).toBe('none');
   });
@@ -177,9 +182,57 @@ describe('instance storage config', () => {
           NODE_ENV: 'production',
           JWT_SECRET: strongSecret,
           HARMONIQ_ENCRYPTION_KEY: validKey,
+          TRUST_PROXY: '10.0.0.0/8',
           HARMONIQ_AUTH_METHODS: 'oidc,dev',
         })
       ).toThrow(/Development login/);
     });
+  });
+
+  describe('TRUST_PROXY (H-2)', () => {
+    const prod = {
+      NODE_ENV: 'production',
+      JWT_SECRET: strongSecret,
+      HARMONIQ_ENCRYPTION_KEY: validKey,
+    };
+
+    it('is required in production, so private networks are not trusted by default', () => {
+      expect(() => loadConfig(prod)).toThrow(/TRUST_PROXY must be set in production/);
+      expect(() => loadConfig({ ...prod, TRUST_PROXY: '  ' })).toThrow(/TRUST_PROXY/);
+      expect(() => loadConfig({ ...prod, TRUST_PROXY: 'true' })).toThrow(/trusts X-Forwarded-For/);
+    });
+
+    it('accepts addresses, CIDRs or false', () => {
+      expect(loadConfig({ ...prod, TRUST_PROXY: '10.42.0.0/16, 192.0.2.10' }).trustProxy).toBe(
+        '10.42.0.0/16,192.0.2.10'
+      );
+      expect(loadConfig({ ...prod, TRUST_PROXY: 'fd00::/8,loopback' }).trustProxy).toBe(
+        'fd00::/8,loopback'
+      );
+      // Fastify ignores hop counts (it can't check the peer), so they're refused, not lost.
+      expect(() => loadConfig({ ...prod, TRUST_PROXY: '1' })).toThrow(/hop counts/);
+      expect(loadConfig({ ...prod, TRUST_PROXY: 'false' }).trustProxy).toBe(false);
+    });
+
+    it.each([['10.0.0.0/33'], ['proxy.internal'], ['0'], ['10.0.0.0/8,nonsense']])(
+      'refuses %s',
+      (value) => {
+        expect(() => loadConfig({ ...prod, TRUST_PROXY: value })).toThrow(ConfigError);
+      }
+    );
+
+    it('keeps the local default outside production', () => {
+      expect(loadConfig({ NODE_ENV: 'development' }).trustProxy).toBe(
+        'loopback,linklocal,uniquelocal'
+      );
+      expect(loadConfig({ NODE_ENV: 'development', TRUST_PROXY: 'true' }).trustProxy).toBe(true);
+    });
+  });
+
+  it('warns that HARMONIQ_DOMAIN_GRACE_DAYS is ignored (H-1)', () => {
+    expect(loadConfig({ NODE_ENV: 'development' }).warnings).toEqual([]);
+    expect(
+      loadConfig({ NODE_ENV: 'development', HARMONIQ_DOMAIN_GRACE_DAYS: '30' }).warnings
+    ).toEqual([expect.stringMatching(/HARMONIQ_DOMAIN_GRACE_DAYS is deprecated/)]);
   });
 });

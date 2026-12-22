@@ -27,13 +27,27 @@ spec:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
       containers:
         - name: migrate
-          image: {{ include "harmoniq.image" (dict "root" . "repository" .Values.image.registry) | quote }}
+          image: {{ include "harmoniq.image" (dict "root" . "repository" .Values.image.registry "component" "registry") | quote }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           workingDir: /repo/packages/db
           command: ["npx", "prisma", "migrate", "deploy"]
           securityContext:
             {{- toYaml .Values.securityContext | nindent 12 }}
+          env:
+            # Read-only root filesystem (L-7): npm and Prisma write only under /tmp.
+            - name: HOME
+              value: /tmp
+            - name: npm_config_cache
+              value: /tmp/.npm
+            - name: CHECKPOINT_DISABLE
+              value: "1"
           envFrom:
             - secretRef:
                 name: {{ include "harmoniq.secretName" . }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
 {{- end }}

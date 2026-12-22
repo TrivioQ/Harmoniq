@@ -8,7 +8,14 @@ import type { Manifest } from '@harmoniq/core/dist/schemas/ManifestSchema';
 import { diffManifests } from '@harmoniq/core/dist/manifest/diff';
 import { audit } from '../services/audit';
 import { verifyChain } from '../services/auditChain';
-import { actorOf, actorWhere, parseDate, resolveActors } from '../services/auditActors';
+import {
+  actorOf,
+  actorWhere,
+  parseDate,
+  resolveActors,
+  resourceOf,
+  userResources,
+} from '../services/auditActors';
 import {
   NEWEST_FIRST,
   afterWhere,
@@ -63,7 +70,7 @@ const historyRoutes: FastifyPluginAsync = async (fastify) => {
           take: limit + 1,
           ...(q.cursor && { cursor: { id: q.cursor }, skip: 1 }),
         });
-        return { events, actors: await resolveActors(tx, events) };
+        return { events, actors: await resolveActors(tx, [...events, ...userResources(events)]) };
       });
       // AUD-07: keys of the workspace's organization act here too.
       if (workspace.organizationId && events.some((e) => !actors.has(e.actorId))) {
@@ -79,6 +86,7 @@ const historyRoutes: FastifyPluginAsync = async (fastify) => {
           actor: actorOf(actors, e),
           resourceType: e.resourceType,
           resourceId: e.resourceId,
+          ...(e.resourceType === 'user' && { resource: resourceOf(actors, e) }),
           metadata: e.metadata,
           ip: e.ip,
           createdAt: e.createdAt.toISOString(),

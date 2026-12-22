@@ -4123,8 +4123,8 @@
                     "pattern": "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$"
                   },
                   "defaultHostApp": {
-                    "type": "boolean",
-                    "default": false
+                    "default": false,
+                    "type": "boolean"
                   }
                 },
                 "required": ["name", "slug"]
@@ -5978,8 +5978,8 @@
                     "pattern": "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$"
                   },
                   "defaultHostApp": {
-                    "type": "boolean",
-                    "default": false
+                    "default": false,
+                    "type": "boolean"
                   }
                 },
                 "required": ["name", "slug"]
@@ -9892,6 +9892,49 @@
         }
       }
     },
+    "/api/me/export": {
+      "get": {
+        "tags": ["Service"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/me": {
+      "delete": {
+        "tags": ["Sign-in"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "get": {
+        "tags": ["Sign-in"],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/auth/reauth": {
       "post": {
         "tags": ["Sign-in"],
@@ -10226,21 +10269,6 @@
     },
     "/api/auth/logout": {
       "post": {
-        "tags": ["Sign-in"],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Default Response"
-          }
-        }
-      }
-    },
-    "/api/me": {
-      "get": {
         "tags": ["Sign-in"],
         "security": [
           {

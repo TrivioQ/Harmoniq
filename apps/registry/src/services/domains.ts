@@ -6,7 +6,6 @@ import { resolveTxt } from 'dns/promises';
 import { Prisma, PrismaClient, VerifiedDomain } from '@prisma/client';
 import { z } from 'zod';
 import { BadRequestError, ConflictError, NotFoundError } from '@harmoniq/core/dist/errors/AppError';
-import type { Config } from '../config';
 import type { SsoSubject } from './ssoIds';
 
 /** Who claims a domain: an organization or a workspace. */
@@ -20,7 +19,6 @@ export const challengeRecord = (domain: string) => `_harmoniq-challenge.${domain
 export const REVERIFY_FAILURE_DAYS = 14;
 /** DOM-05: verified domains are re-checked when their last check is this old. */
 const RECHECK_AFTER_MS = 6 * 24 * 3_600_000;
-const GRACE_KEY = 'domains.graceUntil';
 const DAY_MS = 24 * 3_600_000;
 
 const DomainNameSchema = z
@@ -65,9 +63,8 @@ export function domainDto(row: VerifiedDomain) {
 export class Domains {
   /** DNS TXT lookup; replaced in tests. */
   resolveTxt: (name: string) => Promise<string[][]> = resolveTxt;
-  private graceUntilCache?: Date;
 
-  constructor(private deps: { systemDb: PrismaClient; config: Pick<Config, 'domainGraceDays'> }) {}
+  constructor(private deps: { systemDb: PrismaClient }) {}
 
   private get db() {
     return this.deps.systemDb;
@@ -171,72 +168,65 @@ export class Domains {
   }
 
   /**
-   * DOM-04: the end of the grace period, fixed at the first start with domain verification
-   * (so upgrading doesn't break SSO sign-in at once).
+   * The claims a subject's SSO may rely on: a workspace's own and its organization's, or an
+   * organization's own (`org:<id>` / `ws:<id>`).
    */
-  async graceUntil(): Promise<Date> {
-    if (this.graceUntilCache) return this.graceUntilCache;
-    const until = new Date(Date.now() + this.deps.config.domainGraceDays * DAY_MS);
-    const row = await this.db.instanceConfig.upsert({
-      where: { key: GRACE_KEY },
-      create: { key: GRACE_KEY, value: { at: until.toISOString() }, updatedBy: 'system' },
-      update: {},
+  private async ownerKeys(subject: SsoSubject): Promise<Set<string>> {
+    if (subject.kind === 'organization') {
+      const org = await this.db.organization.findFirst({
+        where: { slug: subject.slug, deletedAt: null },
+        select: { id: true },
+      });
+      return new Set(org ? [`org:${org.id}`] : []);
+    }
+    const workspace = await this.db.workspace.findUnique({
+      where: { slug: subject.slug },
+      select: { id: true, organizationId: true },
     });
-    this.graceUntilCache = new Date((row.value as { at: string }).at);
-    return this.graceUntilCache;
+    return new Set([
+      ...(workspace ? [`ws:${workspace.id}`] : []),
+      ...(workspace?.organizationId ? [`org:${workspace.organizationId}`] : []),
+    ]);
   }
 
-  /** After the grace period was changed in the database (tests, operators). */
-  forgetGrace() {
-    this.graceUntilCache = undefined;
+  /**
+   * H-1: the domains a workspace's or organization's own IdP may sign people in from: those
+   * it verified by DNS (a workspace also those its organization verified). Listing a domain
+   * as trusted is not enough: anyone can list any domain, and an IdP can assert any email.
+   */
+  async verifiedDomainsOf(subject: SsoSubject): Promise<string[]> {
+    const owners = await this.ownerKeys(subject);
+    if (!owners.size) return [];
+    const ids = [...owners].map((key) => key.split(':'));
+    const rows = await this.db.verifiedDomain.findMany({
+      where: {
+        verifiedAt: { not: null },
+        verifiedDomain: { not: null },
+        OR: ids.map(([kind, id]) =>
+          kind === 'org' ? { organizationId: id } : { workspaceId: id }
+        ),
+      },
+      select: { verifiedDomain: true },
+    });
+    return rows.map((r) => r.verifiedDomain!).sort();
   }
 
-  async inGrace(now = Date.now()) {
-    return (await this.graceUntil()).getTime() > now;
+  /** H-1: whether the subject's IdP may sign in `email` (its domain is verified by it). */
+  async emailAllowedFor(subject: SsoSubject, email: string): Promise<boolean> {
+    const domain = email.trim().toLowerCase().split('@').pop();
+    if (!domain || !email.includes('@')) return false;
+    return (await this.verifiedDomainsOf(subject)).includes(domain);
   }
 
   /**
    * DOM-01..04: the configured trusted domains an SSO configuration may rely on (to trust
-   * its emails and auto-join users). A domain verified by someone else never counts; one
-   * nobody has verified counts only during the grace period. A workspace may also rely on
-   * domains its organization verified.
+   * its emails and auto-join users): only those the workspace (or its organization), or the
+   * organization, verified. Since H-1 there is no transition period for unverified ones.
    */
   async usableTrustedDomains(subject: SsoSubject, configured: string[]): Promise<string[]> {
     if (!configured.length) return [];
-    const owners =
-      subject.kind === 'organization'
-        ? await this.db.organization.findMany({
-            where: { slug: subject.slug, deletedAt: null },
-            select: { id: true },
-          })
-        : [];
-    const workspace =
-      subject.kind === 'workspace'
-        ? await this.db.workspace.findUnique({
-            where: { slug: subject.slug },
-            select: { id: true, organizationId: true },
-          })
-        : null;
-    const own = new Set<string>([
-      ...owners.map((o) => `org:${o.id}`),
-      ...(workspace ? [`ws:${workspace.id}`] : []),
-      ...(workspace?.organizationId ? [`org:${workspace.organizationId}`] : []),
-    ]);
-    const domains = configured.map((d) => d.trim().toLowerCase());
-    const verified = await this.db.verifiedDomain.findMany({
-      where: { verifiedDomain: { in: domains } },
-    });
-    const ownerOf = new Map(
-      verified.map((v) => [
-        v.domain,
-        v.organizationId ? `org:${v.organizationId}` : `ws:${v.workspaceId}`,
-      ])
-    );
-    const grace = await this.inGrace();
-    return domains.filter((d) => {
-      const owner = ownerOf.get(d);
-      return owner ? own.has(owner) : grace;
-    });
+    const verified = new Set(await this.verifiedDomainsOf(subject));
+    return configured.map((d) => d.trim().toLowerCase()).filter((d) => verified.has(d));
   }
 
   /**

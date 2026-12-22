@@ -32,6 +32,31 @@ None.
 
 ## Change History
 
+### 2026-12-20 — Timestamped delivery signatures (L-2) and session retention (L-8)
+
+**Type:** security
+**PR / Branch:** `fix/security-audit-2026-12`
+**Refs:** WHK-05, TAD-10, L-2, L-8 (security audit 2026-12)
+
+#### What changed
+
+- Webhook, organization webhook and HTTPS audit sink deliveries carry three new headers:
+  - `X-Harmoniq-Delivery`: stable across retries; for audit sinks, the sink and the batch;
+  - `X-Harmoniq-Timestamp`: Unix seconds;
+  - `X-Harmoniq-Signature-256`: `t=<timestamp>,v1=<hex HMAC-SHA256(secret, "<timestamp>.<body>")>`.
+
+  Receivers check the signature, refuse timestamps more than 5 minutes off, and skip delivery ids they already processed. `X-Harmoniq-Signature` (body only) is still sent, deprecated. `services/signing.ts` has `verifySignature`.
+
+- `ops.retention` also purges expired email sign-in codes and ended sessions (see [hardening](./hardening-observability-docs.md)).
+
+#### Why
+
+A body-only signature let anyone who captured a delivery send it to the receiver again.
+
+#### Testing
+
+`signing.test.ts`, `jobs/webhooks.test.ts`, `auditStream.test.ts`, `operations.test.ts`.
+
 ### 2026-10-10 — GC keeps shared bundles; webhooks re-check addresses on connect
 
 **Type:** bug fix, security

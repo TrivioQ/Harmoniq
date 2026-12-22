@@ -638,6 +638,42 @@ const authenticatePlugin: FastifyPluginAsync = async (fastify) => {
   parseAllowlist(adminAllowlist);
 
   /**
+   * INST-32: what an instance admin's session must show before acting as one: an allowed
+   * network, a second factor (or the instance's own SSO) when required and, for destructive
+   * actions, a re-authentication in the last 10 minutes. In-process calls were checked
+   * when they were created. Null when it may go ahead.
+   */
+  function adminSessionRefusal(
+    request: FastifyRequest,
+    principal: Extract<Principal, { type: 'user' }>,
+    opts: { destructive: boolean }
+  ): [number, string, string] | null {
+    if (adminAllowlist.length && !ipAllowed(adminAllowlist, request.ip)) {
+      return [403, 'IP_NOT_ALLOWED', `Access from ${request.ip} is not allowed here`];
+    }
+    if (
+      fastify.config.adminRequireMfa &&
+      !principal.mfa &&
+      !request.internal &&
+      principal.provider !== 'oidc'
+    ) {
+      return [
+        403,
+        'ADMIN_MFA_REQUIRED',
+        'Instance administration needs multi-factor authentication: set it up in your account, then sign in again',
+      ];
+    }
+    if (
+      opts.destructive &&
+      !request.internal &&
+      (!principal.reauthAt || Date.now() - principal.reauthAt > REAUTH_WINDOW_MS)
+    ) {
+      return [403, 'REAUTH_REQUIRED', 'Confirm it is you (re-authenticate) before this action'];
+    }
+    return null;
+  }
+
+  /**
    * INST-31..33: instance admins and instance keys on `/api/admin`. The route's capability
    * comes from `requirementOf` (reads for every role, writes as listed, others owners only);
    * destructive actions need a re-authentication in the last 10 minutes.
@@ -670,35 +706,16 @@ const authenticatePlugin: FastifyPluginAsync = async (fastify) => {
       return deny(reply, 403, 'FORBIDDEN', 'Not an active Instance Admin');
     }
     // INST-32: admins prove a second factor (or use the instance's own SSO).
-    if (
-      fastify.config.adminRequireMfa &&
-      !principal.mfa &&
-      !request.internal &&
-      principal.provider !== 'oidc'
-    ) {
-      return deny(
-        reply,
-        403,
-        'ADMIN_MFA_REQUIRED',
-        'Instance administration needs multi-factor authentication: set it up in your account, then sign in again'
-      );
-    }
+    const session = adminSessionRefusal(request, principal, { destructive: false });
+    if (session) return deny(reply, ...session);
     const role = principal.instanceRole ?? 'instance_owner';
     if (!adminRoleAllows(role, need.capability)) {
       return deny(reply, 403, 'FORBIDDEN', `The ${role} role can't do this`);
     }
-    if (
-      need.destructive &&
-      !request.internal &&
-      (!principal.reauthAt || Date.now() - principal.reauthAt > REAUTH_WINDOW_MS)
-    ) {
-      return deny(
-        reply,
-        403,
-        'REAUTH_REQUIRED',
-        'Confirm it is you (re-authenticate) before this action'
-      );
-    }
+    const recent = need.destructive
+      ? adminSessionRefusal(request, principal, { destructive: true })
+      : null;
+    if (recent) return deny(reply, ...recent);
   };
 
   type LoadedWorkspace = Workspace & { organization: { suspendedAt: Date | null } | null };
@@ -808,17 +825,26 @@ const authenticatePlugin: FastifyPluginAsync = async (fastify) => {
         }
       }
 
-      // INST-31: through `/api/workspaces`, other admin roles only read.
+      // INST-31: through `/api/workspaces`, other admin roles only read. M-1 (security audit
+      // 2026-12): as on `/api/admin`, only from an allowed network, with MFA, and a recent
+      // re-authentication for changes; otherwise the request goes on as a member's.
+      let adminRefusal: [number, string, string] | null = null;
       if (
         opts.allowInstanceAdmin &&
         principal.isInstanceAdmin &&
+        !scope &&
         (request.method === 'GET' ||
           (principal.instanceRole ?? 'instance_owner') === 'instance_owner')
       ) {
-        const refusal = lifecycleRefusal(workspace, permission, opts);
-        if (refusal) return deny(reply, ...refusal);
-        request.workspace = workspace;
-        return;
+        adminRefusal = adminSessionRefusal(request, principal, {
+          destructive: request.method !== 'GET' && request.method !== 'HEAD',
+        });
+        if (!adminRefusal) {
+          const refusal = lifecycleRefusal(workspace, permission, opts);
+          if (refusal) return deny(reply, ...refusal);
+          request.workspace = workspace;
+          return;
+        }
       }
 
       const joined = await systemDb.workspaceMember.findUnique({
@@ -854,6 +880,8 @@ const authenticatePlugin: FastifyPluginAsync = async (fastify) => {
           principal.isInstanceAdmin && !scope
             ? await grantForWorkspace(systemDb, principal.id, workspace)
             : null;
+        // M-1: an instance admin turned away by the admin checks learns why.
+        if (!grant && adminRefusal) return deny(reply, ...adminRefusal);
         if (!grant) return deny(reply, 404, 'NOT_FOUND', 'Workspace not found');
         if (request.method !== 'GET' && request.method !== 'HEAD') {
           return deny(reply, 403, 'SUPPORT_READ_ONLY', 'Support access is read-only');

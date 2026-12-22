@@ -3,6 +3,7 @@
 
 import { cookies, headers as requestHeaders } from 'next/headers';
 import type { MeResponse } from '@harmoniq/core/dist/schemas/AuthSchemas';
+import { upstreamHeaders } from './clientIp';
 import { getRegistryUrl } from './env';
 import { ACCESS_COOKIE } from './session';
 
@@ -28,34 +29,25 @@ interface RequestOptions {
 }
 
 /**
- * The browser's address chain, so the registry's per-IP limits and audit log see users
- * rather than this server (the registry trusts it from private networks, TRUST_PROXY).
+ * The browser's address (one entry, as this dashboard's proxies vouch for it) and user
+ * agent, so the registry's per-IP limits, IP allowlists, audit log and session list see
+ * users rather than this server. Never the browser's own `X-Forwarded-For` (H-2).
  */
-async function forwardedFor(): Promise<string | undefined> {
+async function clientHeaders(): Promise<Record<string, string>> {
   try {
-    return (await requestHeaders()).get('x-forwarded-for') ?? undefined;
+    return upstreamHeaders(await requestHeaders());
   } catch {
-    return undefined; // outside a request (e.g. build time)
-  }
-}
-
-async function userAgent(): Promise<string | undefined> {
-  try {
-    return (await requestHeaders()).get('user-agent') ?? undefined;
-  } catch {
-    return undefined;
+    return {}; // outside a request (e.g. build time)
   }
 }
 
 export async function registryFetch<T>(path: string, opts: RequestOptions = {}): Promise<T> {
-  const headers: Record<string, string> = { Accept: 'application/json' };
+  const headers: Record<string, string> = {
+    Accept: 'application/json',
+    ...(await clientHeaders()),
+  };
   if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
   if (opts.token) headers.Authorization = `Bearer ${opts.token}`;
-  const clientIp = await forwardedFor();
-  if (clientIp) headers['X-Forwarded-For'] = clientIp;
-  // SES-02: the session list shows the browser a session was used from.
-  const agent = await userAgent();
-  if (agent) headers['User-Agent'] = agent;
 
   const res = await fetch(`${getRegistryUrl()}${path}`, {
     method: opts.method ?? (opts.body === undefined ? 'GET' : 'POST'),

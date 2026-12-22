@@ -28,6 +28,13 @@ export class InMemoryLRUCache implements ICache {
     this.cache.delete(key);
   }
 
+  /** Atomic within this process (one replica: the in-memory cache isn't shared). */
+  async setIfAbsent(key: string, value: string, ttlSeconds: number): Promise<boolean> {
+    if (this.cache.has(key)) return false;
+    this.cache.set(key, value, { ttl: ttlSeconds * 1000 });
+    return true;
+  }
+
   async invalidatePattern(pattern: string): Promise<void> {
     // Simple brute-force pattern matching for LRU cache (not ideal for huge caches, but this is a fallback)
     // Only `*` is a wildcard (Redis glob semantics); everything else matches literally.

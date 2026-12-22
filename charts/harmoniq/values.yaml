@@ -8,6 +8,10 @@ image:
   registry: harmoniq/registry
   web: harmoniq/web
   tag: "" # defaults to the chart's appVersion
+  # L-7: pin images by digest (sha256:…); when set, used instead of the tag.
+  digests:
+    registry: ""
+    web: ""
   pullPolicy: IfNotPresent
 imagePullSecrets: []
 
@@ -20,6 +24,11 @@ registry:
   # More than one replica needs Redis (env.CACHE_ADAPTER=redis), so caches agree.
   replicaCount: 2
   port: 4000
+  # Required (TRUST_PROXY): the addresses or CIDRs of the peers allowed to set
+  # X-Forwarded-For, i.e. the dashboard pods and the ingress controller, usually the
+  # cluster's pod CIDR (e.g. "10.42.0.0/16"). Per-IP rate limits, organization and admin IP
+  # allowlists and audit IPs depend on it. "false" when nothing proxies the registry.
+  trustProxy: ""
   # INST-25: serve /metrics on this port only (inside the cluster; the ingress routes the
   # API port). Empty: /metrics on the API port, which answers 403 unless a scrape token is
   # set (HARMONIQ_METRICS_TOKEN in a Secret, referenced with extraEnvFrom) or
@@ -31,10 +40,20 @@ registry:
   # Extra environment (e.g. SMTP_URL from a Secret via extraEnvFrom).
   extraEnv: []
   extraEnvFrom: []
+  # Writable volumes (the root filesystem is read-only), e.g. for STORAGE_ADAPTER=local:
+  #   extraVolumes: [{ name: storage, persistentVolumeClaim: { claimName: harmoniq-storage } }]
+  #   extraVolumeMounts: [{ name: storage, mountPath: /data/storage }]  # + LOCAL_STORAGE_DIR
+  extraVolumes: []
+  extraVolumeMounts: []
 
 web:
   replicaCount: 2
   port: 3000
+  # HARMONIQ_TRUSTED_PROXY_HOPS: proxies in front of the dashboard that append to
+  # X-Forwarded-For (1: the ingress). The dashboard passes the registry the address the
+  # nearest one vouches for, never what the browser wrote. 0 when browsers reach the
+  # dashboard directly.
+  trustedProxyHops: 1
   resources:
     requests: { cpu: 100m, memory: 256Mi }
     limits: { memory: 512Mi }
@@ -84,10 +103,24 @@ podSecurityContext:
   runAsNonRoot: true
   runAsUser: 1000
   fsGroup: 1000
+  seccompProfile: { type: RuntimeDefault }
+# L-7: the image can't be changed at runtime; /tmp (and the dashboard's cache) are
+# emptyDir volumes. The `local` storage adapter needs a volume of its own (extraVolumes).
 securityContext:
   allowPrivilegeEscalation: false
-  readOnlyRootFilesystem: false
+  readOnlyRootFilesystem: true
   capabilities: { drop: [ALL] }
+
+# L-7: NetworkPolicies allowing only the traffic Harmoniq needs in. Off by default (they
+# need a CNI that enforces them); `from` peers name where the ingress controller and the
+# metrics scraper run.
+networkPolicy:
+  enabled: false
+  ingressFrom:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: ingress-nginx
+  metricsFrom: []
 
 nodeSelector: {}
 tolerations: []

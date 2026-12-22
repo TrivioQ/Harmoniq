@@ -196,7 +196,12 @@ describe('Identity and session security (SES-01..04)', () => {
     expect((await verify(totpCode(secret, step + 1), 'not-a-challenge')).statusCode).toBe(401);
 
     // Tenant SSO sign-ins skip the second step.
-    const sso = await login(email, auth(), `oidc:sso-${run}`);
+    const { response: sso } = await auth().login(
+      { providerUserId: `oidc-${email}`, email, emailVerified: true },
+      `oidc:sso-${run}`,
+      {},
+      { emailAllowed: async () => true } // H-1: the tenant verified the domain
+    );
     expect(sso).toHaveProperty('accessToken');
 
     // Turning it off needs a code.
@@ -287,6 +292,77 @@ describe('Identity and session security (SES-01..04)', () => {
     );
     expect((await useKey()).statusCode).toBe(200);
     expect(await login(email)).toHaveProperty('accessToken');
+  });
+
+  it('locks the second factor after repeated wrong codes, from any address (M-3)', async () => {
+    const email = person();
+    const session = (await login(email)) as SessionResponse;
+    const { secret } = (await api(session.accessToken, 'POST', '/api/me/mfa/setup')).json();
+    const step = timeStep();
+    const { session: upgraded } = (
+      await api(session.accessToken, 'POST', '/api/me/mfa/enable', {
+        code: totpCode(secret, step),
+        refreshToken: session.refreshToken,
+      })
+    ).json();
+    const user = await db().user.findUniqueOrThrow({ where: { email } });
+    const { challenge } = (await login(email)) as MfaChallengeResponse;
+    // Each attempt from another address: per-IP limits don't help an attacker.
+    const verify = (code: string, n: number) =>
+      app.inject({
+        method: 'POST',
+        url: '/api/auth/mfa/verify',
+        payload: { challenge, code },
+        remoteAddress: `198.51.100.${n}`,
+      });
+
+    for (let n = 1; n <= 5; n++) expect((await verify('000000', n)).statusCode).toBe(401);
+    // Locked: even the right code is refused, with when to try again.
+    const locked = await verify(totpCode(secret, step + 1), 9);
+    expect(locked.statusCode).toBe(429);
+    expect(locked.json().error.code).toBe('MFA_LOCKED');
+    expect(Number(locked.headers['retry-after'])).toBeGreaterThan(14 * 60);
+    // Every route that checks a code is locked too.
+    const rotate = await api(upgraded.accessToken, 'POST', '/api/me/mfa/recovery-codes', {
+      code: totpCode(secret, step + 1),
+    });
+    expect(rotate.statusCode).toBe(429);
+    expect(rotate.headers['retry-after']).toBeTruthy();
+    expect(await db().signInEvent.count({ where: { userId: user.id, reason: 'mfa_locked' } })).toBe(
+      1
+    );
+
+    // The lock ends; a right code then works and resets the count.
+    await db().user.update({ where: { id: user.id }, data: { mfaLockedUntil: new Date(0) } });
+    expect((await verify(totpCode(secret, step + 1), 10)).statusCode).toBe(200);
+    expect(await db().user.findUniqueOrThrow({ where: { id: user.id } })).toMatchObject({
+      mfaFailedAttempts: 0,
+      mfaLockouts: 0,
+    });
+
+    // Lockouts in a row get longer.
+    await db().user.update({ where: { id: user.id }, data: { mfaLockouts: 1 } });
+    const again = (await login(email)) as MfaChallengeResponse;
+    for (let n = 1; n <= 5; n++) {
+      await app.inject({
+        method: 'POST',
+        url: '/api/auth/mfa/verify',
+        payload: { challenge: again.challenge, code: '000000' },
+        remoteAddress: `198.51.100.${20 + n}`,
+      });
+    }
+    const { mfaLockedUntil } = await db().user.findUniqueOrThrow({ where: { id: user.id } });
+    expect(mfaLockedUntil!.getTime() - Date.now()).toBeGreaterThan(29 * 60_000);
+
+    // An instance admin's MFA reset also ends the lockout.
+    const admin = await fx.user({ instanceAdmin: true });
+    const reset = await api(await fx.session(admin), 'DELETE', `/api/admin/users/${user.id}/mfa`);
+    expect(reset.statusCode).toBe(204);
+    expect(await db().user.findUniqueOrThrow({ where: { id: user.id } })).toMatchObject({
+      mfaLockedUntil: null,
+      mfaFailedAttempts: 0,
+      mfaLockouts: 0,
+    });
   });
 
   it('lets instance admins reset a lost second factor (SES-03)', async () => {

@@ -8,6 +8,7 @@ import { ILogger } from '@harmoniq/core/dist/ports/ILogger';
 import { PgBoss } from 'pg-boss';
 import { openSecret } from '../services/crypto';
 import { checkPublicUrl, createSafeFetch } from '../services/outbound';
+import { signatureHeaders } from '../services/signing';
 import {
   NOTIFY_QUEUE,
   type NotifyJobData,
@@ -22,7 +23,21 @@ export type WebhookJobData = {
   payload: Record<string, unknown>;
   attempt: number;
   firstAttemptAt: string;
+  /**
+   * L-2: the delivery's id, the same on every retry (`X-Harmoniq-Delivery`), so receivers
+   * can refuse repeats. Jobs queued before it existed get one derived from their fields.
+   */
+  deliveryId?: string;
 };
+
+/** The delivery id of a job: its own, or a stable one derived for older jobs. */
+export const deliveryIdOf = (data: WebhookJobData) =>
+  data.deliveryId ??
+  crypto
+    .createHash('sha256')
+    .update(`${data.webhookEndpointId}|${data.event}|${data.firstAttemptAt}`)
+    .digest('hex')
+    .slice(0, 32);
 
 export type WebhookDb = {
   webhookEndpoint: {
@@ -82,7 +97,7 @@ export async function handleWebhookDelivery(
   const secret = opts.encryptionKey
     ? openSecret(endpoint.secret, opts.encryptionKey)
     : endpoint.secret;
-  const signature = crypto.createHmac('sha256', secret).update(payloadStr).digest('hex');
+  const deliveryId = deliveryIdOf(data);
 
   const startTime = Date.now();
   let success = false;
@@ -99,7 +114,9 @@ export async function handleWebhookDelivery(
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'X-Harmoniq-Signature': signature,
+        // L-2: signed with a timestamp and a delivery id, so a captured delivery can't be
+        // replayed to the receiver (the legacy body-only signature is still sent).
+        ...signatureHeaders(secret, payloadStr, { deliveryId }),
         'X-Harmoniq-Event': data.event,
       },
       body: payloadStr,
@@ -169,6 +186,7 @@ export async function handleWebhookDelivery(
     {
       ...data,
       attempt: data.attempt + 1,
+      deliveryId,
     },
     { startAfter: Math.floor(backoffDelay / 1000) }
   );

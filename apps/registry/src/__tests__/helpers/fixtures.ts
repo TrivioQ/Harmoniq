@@ -137,6 +137,29 @@ export class Fixtures {
     );
   }
 
+  /**
+   * DOM-01: `domain`, verified by DNS for a workspace or organization (as if its TXT record
+   * checked out). Tenant SSO and SCIM only accept emails on such domains (H-1). Removed
+   * with its owner; verifying a domain another tenant verified fails (unique).
+   */
+  async verifiedDomain(
+    owner: { workspaceId: string } | { organizationId: string },
+    domain: string
+  ) {
+    const name = domain.trim().toLowerCase();
+    return this.db.verifiedDomain.create({
+      data: {
+        ...owner,
+        domain: name,
+        token: randomUUID(),
+        verifiedAt: new Date(),
+        verifiedDomain: name,
+        lastCheckedAt: new Date(),
+        createdBy: 'test',
+      },
+    });
+  }
+
   async cleanup() {
     // Workspace deletion cascades to everything tenant-scoped.
     await this.db.workspace.deleteMany({ where: { id: { in: this.workspaceIds } } });

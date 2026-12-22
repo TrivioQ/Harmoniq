@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { FastifyPluginAsync, FastifyRequest } from 'fastify';
-import { randomBytes } from 'crypto';
+import { randomBytes, randomUUID } from 'crypto';
 import { z } from 'zod';
 import type { WebhookEndpoint } from '@prisma/client';
 import { BadRequestError, NotFoundError } from '@harmoniq/core/dist/errors/AppError';
@@ -206,6 +206,7 @@ const webhookRoutes: FastifyPluginAsync = async (fastify, _options) => {
         payload: deadLetter.payload,
         attempt: 0,
         firstAttemptAt: new Date().toISOString(),
+        deliveryId: randomUUID(),
       });
 
       // Mark dead letter as resolved

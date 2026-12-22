@@ -3,6 +3,7 @@
 
 import { cookies } from 'next/headers';
 import { NextRequest, NextResponse } from 'next/server';
+import { upstreamHeaders } from '@/lib/clientIp';
 import { getRegistryUrl } from '@/lib/env';
 import { ACCESS_COOKIE } from '@/lib/session';
 
@@ -24,7 +25,7 @@ export async function GET(request: NextRequest) {
   const token = (await cookies()).get(ACCESS_COOKIE)?.value;
   if (!token) return NextResponse.json({ error: 'Not signed in' }, { status: 401 });
   const upstream = await fetch(`${getRegistryUrl()}${path}?format=csv&days=${days}`, {
-    headers: { Authorization: `Bearer ${token}` },
+    headers: { ...upstreamHeaders(request.headers), Authorization: `Bearer ${token}` },
     cache: 'no-store',
   });
   if (!upstream.ok) {

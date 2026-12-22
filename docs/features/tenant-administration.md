@@ -126,7 +126,7 @@ Instance admins no longer get workspace access implicitly. Only the storage rout
 | ------------------------------- | ------------------------ | ----------- |
 | `HARMONIQ_TENANT_RESTORE_DAYS`  | `30`                     | TLC-02      |
 | `HARMONIQ_AUDIT_RETENTION_DAYS` | `400`                    | AUD-05      |
-| `HARMONIQ_DOMAIN_GRACE_DAYS`    | `30`                     | DOM-04      |
+| `HARMONIQ_DOMAIN_GRACE_DAYS`    | ignored since H-1        | DOM-04      |
 | `HARMONIQ_PLAN_LIMITS`          | unlimited                | PLN-04      |
 | `HARMONIQ_API_RATE_LIMIT*`      | current global           | MT-12       |
 | setting `tenancy.creation`      | `anyone`                 | TLC-08      |
@@ -140,7 +140,7 @@ Instance admins no longer get workspace access implicitly. Only the storage rout
 | Change                                                                                                                                                                                                                                                                                                        | Migration path                                                                                                                                                                |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Deleting a workspace or org is a soft delete; manifests of a deleted workspace answer `410` instead of `404`                                                                                                                                                                                                  | Set `HARMONIQ_TENANT_RESTORE_DAYS=0` for immediate purge. `@harmoniq/client` is updated in 9.2 to treat `410` like `404` (fallback manifest).                                 |
-| SSO discovery uses verified domains only                                                                                                                                                                                                                                                                      | Unverified domains keep JIT/domain join for `HARMONIQ_DOMAIN_GRACE_DAYS`; the dashboard prompts for verification.                                                             |
+| SSO discovery uses verified domains only                                                                                                                                                                                                                                                                      | Verify domains before upgrading: since H-1 (2026-12) unverified domains never count, for discovery, sign-in or join.                                                          |
 | Removing an org member removes their workspace memberships, created keys and org-SSO sessions; `DELETE /api/orgs/:org/members/:id` answers `200` with the effects instead of `204`                                                                                                                            | `?keepKeys=true` keeps keys; the confirmation lists effects. SCIM behaviour is unchanged. Clients that expected an empty `204` body should accept `200`.                      |
 | SSO discovery no longer picks the first of several workspaces or organizations listing the same unverified domain                                                                                                                                                                                             | Verify the domain; until then such a domain returns `404` from discovery (users can still choose the workspace's SSO directly).                                               |
 | Pending workspace invitations become `Invitation` rows (7-day expiry from the migration); `GET /api/workspaces/:ws/members` lists only memberships (plus implicit org admins with `id: null`) and returns invitations in `invitations`; `POST …/members` answers with the invitation (`acceptUrl`, `emailed`) | Data migration; resend from the dashboard for a link. Clients reading `status: "invited"` from the members list read `invitations` instead.                                   |
@@ -161,6 +161,29 @@ All API additions are additive. New org roles don't change the meaning of `org_a
 ---
 
 ## Change History
+
+### 2026-12-20 — Single sign-on and SCIM rely on verified domains only (H-1)
+
+**Type:** security
+**PR / Branch:** `fix/security-audit-2026-12`
+**Refs:** DOM-01..04, SSO-25, ORG-05..07, H-1 (security audit 2026-12)
+
+#### What changed
+
+- A workspace's or organization's IdP signs in, and its SCIM client provisions, only emails on domains it verified (a workspace also those of its organization). Listing a domain in `trustedDomains` is no longer enough.
+- DOM-04's grace period is retired: discovery, trusted emails (`email_verified` fallback) and domain auto-join use verified domains only. `HARMONIQ_DOMAIN_GRACE_DAYS` is ignored, with a startup warning.
+
+#### Why
+
+An IdP asserts whatever email its admins choose. Listing a domain proves nothing, so a tenant could sign in as any account on the instance.
+
+#### Breaking changes
+
+Tenants using SSO or SCIM must verify their email domains (**Single sign-on → Verified domains**) before upgrading; otherwise their members' sign-ins are refused. Run `harmoniq-admin sso-identities-audit` to review links made before the fix.
+
+#### Testing
+
+`domains.test.ts`, `ssoAccountBinding.test.ts`, `orgSso.test.ts`, `scim.test.ts`.
 
 ### 2026-12-19 — Workspaces start without a host app
 

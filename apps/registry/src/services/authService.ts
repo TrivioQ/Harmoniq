@@ -36,6 +36,35 @@ export interface ClientInfo {
   userAgent?: string;
 }
 
+/** M-3: wrong second-factor codes before the account's second factor locks. */
+export const MFA_MAX_FAILURES = 5;
+const MFA_LOCK_MINUTES = 15;
+const MFA_LOCK_MAX_MINUTES = 24 * 60;
+
+/** M-3: the account's second factor is locked after repeated wrong codes. */
+export class MfaLockedError extends IdentityError {
+  constructor(public readonly until: Date) {
+    super(
+      'mfa_locked',
+      `Too many wrong codes: the second factor is locked until ${until.toISOString()}`
+    );
+  }
+
+  /** Seconds until codes are accepted again, for `Retry-After`. */
+  get retryAfterSeconds(): number {
+    return Math.max(1, Math.ceil((this.until.getTime() - Date.now()) / 1000));
+  }
+}
+
+/** What a sign-in must satisfy beyond a verified email (H-1). */
+export interface LoginPolicy {
+  /**
+   * For a workspace's or organization's own IdP: whether it may sign in this (lowercased)
+   * email. Required for those providers; a sign-in through one without it is refused.
+   */
+  emailAllowed?: (email: string) => Promise<boolean>;
+}
+
 /** SES-03: sign-ins through a workspace's or organization's SSO skip the second factor. */
 export const isTenantSso = (provider: string | null | undefined) => !!parseSsoProviderId(provider);
 /** SSO-27: how often a session re-checks the IdP session with its refresh token. */
@@ -142,12 +171,24 @@ export class AuthService {
   async login(
     info: IdentityUserInfo,
     provider: string,
-    client: ClientInfo = {}
+    client: ClientInfo = {},
+    policy: LoginPolicy = {}
   ): Promise<{ user: User; response: SignInResponse }> {
     if (!info.emailVerified) {
       throw new IdentityError('email_not_verified', 'Sign-in requires a verified email address');
     }
     const email = info.email.trim().toLowerCase();
+    // H-1: a workspace's or organization's IdP controls what it asserts, so it may only
+    // sign in emails on domains that tenant verified. Checked on every sign-in (not only
+    // the first link), so identities linked before this rule stop working too. Fails
+    // closed when the caller gave no check.
+    if (isTenantSso(provider) && !(await policy.emailAllowed?.(email))) {
+      this.logger.warn(`auth.login_refused provider=${provider} reason=email_domain_not_verified`);
+      throw new IdentityError(
+        'email_domain_not_verified',
+        "This single sign-on can only sign in email addresses on its organization's verified domains"
+      );
+    }
 
     const link = () =>
       this.db.$transaction(async (tx) => {
@@ -287,8 +328,61 @@ export class AuthService {
   /**
    * SES-03: checks a TOTP or recovery code for the user. A TOTP code is accepted once (its
    * time step is recorded); a recovery code is used up. False when it doesn't match.
+   *
+   * M-3: wrong codes count against the account, whichever address or session sends them.
+   * After `MFA_MAX_FAILURES` the second factor locks for 15 minutes, doubling with each
+   * lockout in a row up to 24 hours; while locked every code is refused (`MfaLockedError`),
+   * even a right one. A right code resets the count.
    */
   async checkSecondFactor(user: User, code: string): Promise<boolean> {
+    const now = Date.now();
+    const state = await this.db.user.findUnique({
+      where: { id: user.id },
+      select: { mfaLockedUntil: true },
+    });
+    if (state?.mfaLockedUntil && state.mfaLockedUntil.getTime() > now) {
+      throw new MfaLockedError(state.mfaLockedUntil);
+    }
+    if (await this.matchSecondFactor(user, code)) {
+      await this.db.user.updateMany({
+        where: { id: user.id, OR: [{ mfaFailedAttempts: { gt: 0 } }, { mfaLockouts: { gt: 0 } }] },
+        data: { mfaFailedAttempts: 0, mfaLockouts: 0, mfaLockedUntil: null },
+      });
+      return true;
+    }
+    const { mfaFailedAttempts, mfaLockouts } = await this.db.user.update({
+      where: { id: user.id },
+      data: { mfaFailedAttempts: { increment: 1 } },
+      select: { mfaFailedAttempts: true, mfaLockouts: true },
+    });
+    if (mfaFailedAttempts >= MFA_MAX_FAILURES) {
+      const minutes = Math.min(MFA_LOCK_MINUTES * 2 ** mfaLockouts, MFA_LOCK_MAX_MINUTES);
+      const until = new Date(now + minutes * 60_000);
+      // One of concurrent failures takes the lock; the others find the count reset.
+      const { count } = await this.db.user.updateMany({
+        where: { id: user.id, mfaFailedAttempts: { gte: MFA_MAX_FAILURES } },
+        data: { mfaFailedAttempts: 0, mfaLockouts: { increment: 1 }, mfaLockedUntil: until },
+      });
+      if (count === 1) {
+        this.logger.warn(`auth.mfa_locked user=${user.id} minutes=${minutes}`);
+        await this.db.signInEvent
+          .create({
+            data: {
+              userId: user.id,
+              email: user.email,
+              method: 'mfa',
+              success: false,
+              reason: 'mfa_locked',
+            },
+          })
+          .catch(() => undefined);
+      }
+    }
+    return false;
+  }
+
+  /** Whether `code` is the user's current TOTP code or one of their recovery codes. */
+  private async matchSecondFactor(user: User, code: string): Promise<boolean> {
     if (!user.mfaSecretSealed || !this.options.openSecret) return false;
     const trimmed = code.trim();
     if (/^\d{6}$/.test(trimmed)) {
@@ -527,11 +621,18 @@ export class AuthService {
 
   // ─── Sessions (SES-02) ────────────────────────────────────────────────────
 
-  /** The user's live sessions (refresh-token families), most recently used first. */
-  async listSessions(userId: string, currentId?: string): Promise<SessionSummary[]> {
+  /**
+   * The user's live sessions (refresh-token families), most recently used first. With
+   * `provider`, only sessions from that sign-in method (H-1: what an SSO session may see).
+   */
+  async listSessions(
+    userId: string,
+    currentId?: string,
+    provider?: string
+  ): Promise<SessionSummary[]> {
     const now = new Date();
     const tokens = await this.db.refreshToken.findMany({
-      where: { userId, revokedAt: null },
+      where: { userId, revokedAt: null, ...(provider && { provider }) },
       orderBy: { createdAt: 'asc' },
       select: {
         familyId: true,
@@ -566,24 +667,36 @@ export class AuthService {
       .sort((a, b) => b.lastActiveAt.localeCompare(a.lastActiveAt));
   }
 
-  /** Ends one of the user's sessions; false when it isn't theirs (or already ended). */
-  async endSession(userId: string, familyId: string) {
+  /**
+   * Ends one of the user's sessions; false when it isn't theirs (or already ended), or,
+   * with `provider`, not from that sign-in method.
+   */
+  async endSession(userId: string, familyId: string, provider?: string) {
     const { count } = await this.db.refreshToken.updateMany({
-      where: { userId, familyId, revokedAt: null },
+      where: { userId, familyId, revokedAt: null, ...(provider && { provider }) },
       data: { revokedAt: new Date() },
     });
     return count > 0;
   }
 
-  /** Ends every session of the user, but `keep` (e.g. the current one); returns how many. */
-  async endSessions(userId: string, keep?: string) {
+  /**
+   * Ends every session of the user, but `keep` (e.g. the current one); returns how many.
+   * With `provider`, only sessions from that sign-in method.
+   */
+  async endSessions(userId: string, keep?: string, provider?: string) {
+    const where = {
+      userId,
+      revokedAt: null,
+      ...(keep && { familyId: { not: keep } }),
+      ...(provider && { provider }),
+    };
     const families = await this.db.refreshToken.findMany({
-      where: { userId, revokedAt: null, ...(keep && { familyId: { not: keep } }) },
+      where,
       distinct: ['familyId'],
       select: { familyId: true },
     });
     await this.db.refreshToken.updateMany({
-      where: { userId, revokedAt: null, ...(keep && { familyId: { not: keep } }) },
+      where,
       data: { revokedAt: new Date() },
     });
     return families.length;

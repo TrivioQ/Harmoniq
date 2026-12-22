@@ -260,7 +260,7 @@ const containerPlugin: FastifyPluginAsync = async (fastify, _options) => {
     quotas: new Quotas({ systemDb, plans, webhooks, logger, orgEvents }),
     usage,
     orgEvents,
-    domains: new Domains({ systemDb, config: fastify.config }),
+    domains: new Domains({ systemDb }),
     get instanceStorage() {
       return settings.storage();
     },

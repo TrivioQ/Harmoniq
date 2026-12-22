@@ -75,6 +75,8 @@ describe('SAML single sign-on (M4.5, SSO-09..20)', () => {
     const { workspace } = await fx.workspace();
     ws = workspace.slug;
     workspaceId = workspace.id;
+    // H-1: the workspace's IdP signs in only emails on domains the workspace verified.
+    await fx.verifiedDomain({ workspaceId }, domain);
     const o = await fx.user();
     await fx.member(workspace.id, o.id, 'owner');
     owner = await fx.session(o);
@@ -192,7 +194,8 @@ describe('SAML single sign-on (M4.5, SSO-09..20)', () => {
       spCert: undefined,
       allowIdpInitiated: true,
     });
-    const location = new URL((await postAcs(xml())).headers.location as string);
+    const captured = xml();
+    const location = new URL((await postAcs(captured)).headers.location as string);
     expect(location.pathname).toBe('/api/auth/saml/idp');
     const redeemed = await api(null, 'POST', '/api/auth/saml/redeem', {
       code: location.searchParams.get('code'),
@@ -200,6 +203,14 @@ describe('SAML single sign-on (M4.5, SSO-09..20)', () => {
     });
     expect(redeemed.statusCode).toBe(200);
     expect(redeemed.json().user.email).toBe(`ida@${domain}`);
+
+    // M-4: the same response posted again (captured from a browser or a log) is refused.
+    const replayed = new URL((await postAcs(captured)).headers.location as string);
+    expect(replayed.searchParams.get('error')).toBe('invalid_grant');
+    expect(replayed.searchParams.get('code')).toBeNull();
+    // A fresh assertion from the IdP still signs in.
+    const next = new URL((await postAcs(xml())).headers.location as string);
+    expect(next.searchParams.get('code')).toBeTruthy();
   });
 
   it('tests the connection without creating a session (SSO-20)', async () => {

@@ -1,7 +1,7 @@
 // Copyright The Harmoniq Authors
 // SPDX-License-Identifier: Apache-2.0
 
-import { createHmac } from 'crypto';
+import { signatureHeaders } from './signing';
 import type { AuditSink, PrismaClient } from '@prisma/client';
 import type { ILogger } from '@harmoniq/core/dist/ports/ILogger';
 import { S3StorageAdapter } from '../adapters/storage/S3StorageAdapter';
@@ -179,13 +179,17 @@ export async function deliverBatch(
       ...(opts.test && { test: true }),
       events,
     });
+    const batch = events.length ? `${events[0].id}..${events.at(-1)!.id}` : 'test';
     const res = await deps.fetchImpl(config.url, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        // HMAC-SHA256 of the body with the sink's secret, as for webhooks.
-        'X-Harmoniq-Signature': createHmac('sha256', config.secret).update(body).digest('hex'),
-        'X-Harmoniq-Batch': events.length ? `${events[0].id}..${events.at(-1)!.id}` : 'test',
+        // Signed as webhooks are (L-2): with a timestamp, and the batch as the delivery id
+        // (a resent batch keeps it, so the receiver can skip one it already stored).
+        ...signatureHeaders(config.secret, body, {
+          deliveryId: `${sink.id}:${opts.test ? `test-${Date.now()}` : batch}`,
+        }),
+        'X-Harmoniq-Batch': batch,
       },
       body,
       signal: AbortSignal.timeout(15_000),

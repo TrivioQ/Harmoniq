@@ -29,10 +29,14 @@ describe('Invitation acceptance by sign-in method (PPL-02)', () => {
     )
       .map((m) => m.workspace.slug)
       .sort();
+  // The tenant IdPs here may vouch for the email (H-1's domain rule is covered in
+  // ssoAccountBinding.test.ts); this checks which invitations each sign-in reaches.
   const signIn = (provider: string) =>
-    auth.completeLogin(
+    auth.login(
       { providerUserId: `${provider}-${run}`, email, emailVerified: true },
-      provider
+      provider,
+      {},
+      { emailAllowed: async () => true }
     );
 
   beforeAll(async () => {

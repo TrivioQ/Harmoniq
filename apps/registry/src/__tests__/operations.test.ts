@@ -209,4 +209,61 @@ describe('Instance operations (INST-22, 28, 37, 38)', () => {
     expect(await db().emailDelivery.count({ where: { to } })).toBe(1);
     await db().emailDelivery.deleteMany({ where: { to } });
   });
+
+  it('purges ended sessions whole and stale sign-in codes, never part of a live one (L-8)', async () => {
+    const user = await fx.user();
+    const day = 86_400_000;
+    const at = (days: number) => new Date(Date.now() + days * day);
+    const token = (familyId: string, expiresAt: Date, revokedAt: Date | null = null) =>
+      db().refreshToken.create({
+        data: {
+          userId: user.id,
+          familyId,
+          tokenHash: `l8-${familyId}-${Math.random()}`,
+          expiresAt,
+          revokedAt,
+          createdAt: new Date(expiresAt.getTime() - day),
+        },
+      });
+    const run = Date.now().toString(36);
+    const fam = (name: string) => `l8-${run}-${name}`;
+    // Ended long ago: expired, and revoked (though not yet expired).
+    await token(fam('expired'), at(-45));
+    await token(fam('expired'), at(-40));
+    await token(fam('revoked'), at(10), at(-40));
+    // Live: an early token expired long ago (rotated), the newest is current. Its first
+    // token marks when the session began, so the family must stay whole.
+    await token(fam('live'), at(-60));
+    await token(fam('live'), at(5));
+    // Ended recently: kept for the session list and investigations.
+    await token(fam('recent'), at(10), at(-5));
+
+    const email = `l8-${run}@example.com`;
+    const code = (expiresAt: Date) =>
+      db().emailLoginToken.create({
+        data: {
+          email,
+          tokenHash: `l8-${Math.random()}`,
+          codeHash: 'x',
+          nonceHash: 'x',
+          expiresAt,
+        },
+      });
+    await code(at(-2));
+    await code(new Date(Date.now() - 3_600_000));
+
+    const purged = await purgeOperationalLogs(db());
+    expect(purged.sessionTokens).toBeGreaterThanOrEqual(3);
+    expect(purged.loginCodes).toBeGreaterThanOrEqual(1);
+    const left = await db().refreshToken.groupBy({
+      by: ['familyId'],
+      where: { userId: user.id },
+      _count: true,
+    });
+    expect(
+      Object.fromEntries(left.map((f) => [f.familyId.replace(`l8-${run}-`, ''), f._count]))
+    ).toEqual({ live: 2, recent: 1 });
+    expect(await db().emailLoginToken.count({ where: { email } })).toBe(1);
+    await db().emailLoginToken.deleteMany({ where: { email } });
+  });
 });

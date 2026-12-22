@@ -26,6 +26,12 @@ model User {
   mfaRecoveryCodes      String[]             @default([])
   /// The last TOTP time step accepted (a code can't be replayed).
   mfaLastStep           Int?
+  /// M-3: wrong second-factor codes since the last right one (or the last lockout).
+  mfaFailedAttempts     Int                  @default(0)
+  /// M-3: no code is accepted before this (after repeated wrong ones).
+  mfaLockedUntil        DateTime?
+  /// M-3: lockouts in a row; each doubles the next one (15 minutes up to 24 hours).
+  mfaLockouts           Int                  @default(0)
   /// INST-30: an email change an instance admin started, applied once the new address
   /// confirms it (sha256 of the link token).
   pendingEmail          String?

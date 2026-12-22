@@ -1,6 +1,7 @@
 // Copyright The Harmoniq Authors
 // SPDX-License-Identifier: Apache-2.0
 
+import { randomUUID } from 'crypto';
 import type { PgBoss } from 'pg-boss';
 import type { TenantTx } from '@harmoniq/db';
 import type { ILogger } from '@harmoniq/core/dist/ports/ILogger';
@@ -41,6 +42,7 @@ export function createWebhookDispatcher(deps: {
           payload: { event, occurredAt: firstAttemptAt, ...payload },
           attempt: 0,
           firstAttemptAt,
+          deliveryId: randomUUID(),
         };
         await deps.boss.send('webhook.deliver', job);
       }

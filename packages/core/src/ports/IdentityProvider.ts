@@ -82,7 +82,11 @@ export class IdentityError extends Error {
       | 'account_suspended'
       /** SES-03: the code didn't match, or the challenge expired. */
       | 'mfa_invalid'
-      | 'mfa_expired',
+      | 'mfa_expired'
+      /** M-3: too many wrong codes; the second factor is locked for a while. */
+      | 'mfa_locked'
+      /** H-1: a tenant's IdP asserted an email outside that tenant's verified domains. */
+      | 'email_domain_not_verified',
     message: string
   ) {
     super(message);

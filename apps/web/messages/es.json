@@ -529,7 +529,8 @@
     "supportEnded": "Acceso de soporte terminado.",
     "emailChangeSent": "Se envió un enlace de confirmación a {email}. La dirección cambia cuando se use.",
     "mergeTargetNotFound": "Ninguna cuenta usa {email}.",
-    "usersMerged": "Cuentas fusionadas."
+    "usersMerged": "Cuentas fusionadas.",
+    "accountDeleteReauth": "Por seguridad, vuelve a iniciar sesión (o confirma un código) y elimina tu cuenta en los 10 minutos siguientes."
   },
   "Audit": {
     "apiKeyActor": "clave de API",
@@ -1656,7 +1657,17 @@
     "step3": "Introduce el código de 6 dígitos que muestra la aplicación.",
     "qr": "Código QR para tu aplicación de autenticación",
     "manualKey": "Clave:",
-    "confirm": "Activar"
+    "confirm": "Activar",
+    "managedBySso": "Esta sesión llegó por el inicio de sesión único de tu organización, que no puede modificar la cuenta. Inicia sesión con correo o GitHub para gestionarla.",
+    "data": "Tus datos",
+    "download": "Descarga tus datos",
+    "downloadIntro": "Tu perfil, métodos de inicio de sesión, membresías, claves de API (solo nombres), sesiones e inicios de sesión recientes, en un archivo JSON.",
+    "downloadSubmit": "Descargar",
+    "deleteTitle": "Elimina tu cuenta",
+    "deleteIntro": "Elimina tu cuenta, métodos de inicio de sesión, sesiones, membresías y claves de API. Transfiere primero lo que te pertenece. Los registros de auditoría conservan un identificador seudónimo, no tu correo.",
+    "deleteEmail": "Tu correo electrónico",
+    "deleteSubmit": "Eliminar cuenta",
+    "deleteConfirm": "¿Eliminar tu cuenta para siempre? No se puede deshacer."
   },
   "OrgIntegrations": {
     "title": "Integraciones",

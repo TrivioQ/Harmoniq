@@ -27,7 +27,14 @@ import { formatOrgApiKey, generateApiKeySecret } from '../auth/apiKeys';
 import { ssoScope } from '../plugins/authenticate';
 import { audit } from '../services/audit';
 import { verifyChain } from '../services/auditChain';
-import { actorOf, actorWhere, parseDate, resolveActors } from '../services/auditActors';
+import {
+  actorOf,
+  actorWhere,
+  parseDate,
+  resolveActors,
+  resourceOf,
+  userResources,
+} from '../services/auditActors';
 import { invalidateManifest } from '../services/cacheKeys';
 import { createWorkspace } from '../services/workspaces';
 import { assertMayCreateTenant } from '../services/tenancyPolicy';
@@ -1338,7 +1345,8 @@ const orgRoutes: FastifyPluginAsync = async (fastify) => {
             take: limit + 1,
           });
       // AUD-07: the org scope sees its users, its keys and its workspaces' keys.
-      const actors = await resolveActors(tx, [...events, ...orgEvents]);
+      const all = [...events, ...orgEvents];
+      const actors = await resolveActors(tx, [...all, ...userResources(all)]);
       return { slugOf, events, orgEvents, actors };
     });
     const merged = [
@@ -1362,6 +1370,7 @@ const orgRoutes: FastifyPluginAsync = async (fastify) => {
         action: e.action,
         resourceType: e.resourceType,
         resourceId: e.resourceId,
+        ...(e.resourceType === 'user' && { resource: resourceOf(actors, e) }),
         metadata: e.metadata,
         createdAt: e.createdAt.toISOString(),
       })),
