@@ -16,7 +16,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "unplugin": "^3.4.0"
+    "unplugin": "^3.8.0"
   },
   "devDependencies": {
     "@harmoniq/core": "workspace:*",

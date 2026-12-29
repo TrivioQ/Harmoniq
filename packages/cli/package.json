@@ -19,7 +19,7 @@
   "devDependencies": {
     "@harmoniq/core": "workspace:*",
     "@harmoniq/tsconfig": "workspace:*",
-    "@mswjs/interceptors": "^0.36.1",
+    "@mswjs/interceptors": "^0.45.16",
     "@types/node": "^20.12.7",
     "eslint": "^9.10.0",
     "msw": "^2.4.0",
