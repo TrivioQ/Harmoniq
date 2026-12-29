@@ -44,7 +44,7 @@
     "ipaddr.js": "^2.5.0",
     "jose": "^5.2.3",
     "lru-cache": "^10.2.0",
-    "nodemailer": "^10.1.4",
+    "nodemailer": "^11.3.0",
     "pg-boss": "^12.31.1",
     "pino": "^8.21.0",
     "selfsigned": "^5.5.0",
