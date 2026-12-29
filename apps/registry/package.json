@@ -61,7 +61,7 @@
     "ajv-formats": "3.0.1",
     "autocannon": "8.0.0",
     "eslint": "^9.0.0",
-    "msw": "^2.4.0",
+    "msw": "^3.0.13",
     "pino-pretty": "^11.3.0",
     "tsx": "^4.7.2",
     "typescript": "^5.7.2",
