@@ -60,7 +60,7 @@
     "ajv": "^8.17.1",
     "ajv-formats": "3.0.1",
     "autocannon": "8.0.0",
-    "eslint": "^9.0.0",
+    "eslint": "^10.17.0",
     "msw": "^2.4.0",
     "pino-pretty": "^11.3.0",
     "tsx": "^4.7.2",

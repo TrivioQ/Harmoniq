@@ -22,7 +22,7 @@
     "@harmoniq/core": "workspace:*",
     "@harmoniq/tsconfig": "workspace:*",
     "@types/node": "^20.12.7",
-    "eslint": "^9.10.0",
+    "eslint": "^10.17.0",
     "tsup": "^8.3.0",
     "typescript": "^5.7.2",
     "vitest": "^4.1.11"
